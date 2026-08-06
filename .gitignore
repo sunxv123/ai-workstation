@@ -49,3 +49,6 @@ public/cool-showcase.html
 public/design-showcase.html
 public/four-skins.html
 
+
+# Node-RED 会话存储（登录状态，运行时生成）
+.sessions.json
