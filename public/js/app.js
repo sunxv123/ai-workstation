@@ -154,6 +154,12 @@ const API = {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ providerId })
+  }).then(r => r.json()),
+  canvasAuthStatus: () => fetch(`${API_BASE}/api/canvas-auth`).then(r => r.json()),
+  saveCanvasAuth: (payload) => fetch(`${API_BASE}/api/canvas-auth`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload)
   }).then(r => r.json())
 };
 
@@ -1303,6 +1309,55 @@ function openChatSettings() {
 }
 function closeChatSettings() {
   document.getElementById('chatSettingsModal').classList.remove('show');
+}
+
+/* ---------- 画布密码（/admin 访问控制，保存后立即生效） ---------- */
+async function openCanvasAuth() {
+  document.getElementById('canvasAuthModal').classList.add('show');
+  const statusEl = document.getElementById('canvasAuthStatus');
+  const userInput = document.getElementById('canvasAuthUser');
+  document.getElementById('canvasAuthPass').value = '';
+  try {
+    const st = await API.canvasAuthStatus();
+    if (st.enabled && st.source === 'file') {
+      statusEl.textContent = `已开启（界面设置），当前用户名：${st.username}`;
+      userInput.value = st.username;
+    } else if (st.enabled && st.source === 'env') {
+      statusEl.textContent = `已开启（来自 .env 配置），当前用户名：${st.username}。在此保存新密码后将以此为准`;
+      userInput.value = st.username;
+    } else {
+      statusEl.textContent = '未开启：画布无需密码（服务仅本机可访问）';
+      userInput.value = 'admin';
+    }
+  } catch {
+    statusEl.textContent = '状态查询失败，请确认 API 服务已启动';
+  }
+}
+function closeCanvasAuth() {
+  document.getElementById('canvasAuthModal').classList.remove('show');
+}
+async function saveCanvasAuth() {
+  const username = document.getElementById('canvasAuthUser').value.trim() || 'admin';
+  const password = document.getElementById('canvasAuthPass').value;
+  if (!password) { toast('请输入新密码；想去掉密码请点「取消密码」', 'error'); return; }
+  if (password.length < 6) { toast('密码至少 6 位', 'error'); return; }
+  const r = await API.saveCanvasAuth({ username, password });
+  if (r.ok) {
+    toast('画布密码已更新，立即生效');
+    closeCanvasAuth();
+  } else {
+    toast('保存失败：' + (r.error || '未知错误'), 'error');
+  }
+}
+async function disableCanvasAuth() {
+  if (!confirm('确定取消画布密码？取消后打开画布不再需要登录（仍仅本机可访问）')) return;
+  const r = await API.saveCanvasAuth({ password: '' });
+  if (r.ok) {
+    toast(r.enabled ? '已清除界面密码，但 .env 中仍配置了密码，继续生效' : '画布密码已取消');
+    closeCanvasAuth();
+  } else {
+    toast('操作失败', 'error');
+  }
 }
 
 function renderSettingsList() {

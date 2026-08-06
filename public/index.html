@@ -188,6 +188,7 @@
                 <div class="panel-head-right">
                   <span class="tag" id="wfCount">0</span>
                   <button class="neon-btn sm" onclick="openNewProject()"><span class="hoverEffect"><div></div></span>＋新建项目</button>
+                  <button class="neon-btn sm" onclick="openCanvasAuth()"><span class="hoverEffect"><div></div></span>🔒 画布密码</button>
                   <button class="neon-btn sm" onclick="openWorkflow()"><span class="hoverEffect"><div></div></span>打开画布</button>
                 </div>
               </div>
@@ -415,6 +416,29 @@
       <div class="modal-actions">
         <button class="neon-btn sm" onclick="closeNewProject()"><span class="hoverEffect"><div></div></span>取消</button>
         <button class="neon-btn sm" onclick="confirmNewProject()"><span class="hoverEffect"><div></div></span>创建</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 画布密码 -->
+  <div class="modal" id="canvasAuthModal">
+    <div class="modal-card" style="width:min(440px,92vw)">
+      <h3>画布密码</h3>
+      <p class="modal-tip" id="canvasAuthStatus">检查中…</p>
+      <div class="settings-list">
+        <div class="settings-item">
+          <div class="settings-label">用户名</div>
+          <input type="text" class="settings-key" id="canvasAuthUser" placeholder="admin" autocomplete="off">
+        </div>
+        <div class="settings-item">
+          <div class="settings-label">新密码</div>
+          <input type="password" class="settings-key" id="canvasAuthPass" placeholder="至少 6 位，保存后立即生效" autocomplete="new-password">
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button class="ghost-btn sm" onclick="disableCanvasAuth()">取消密码</button>
+        <button class="neon-btn sm" onclick="closeCanvasAuth()"><span class="hoverEffect"><div></div></span>关闭</button>
+        <button class="neon-btn sm" onclick="saveCanvasAuth()"><span class="hoverEffect"><div></div></span>保存</button>
       </div>
     </div>
   </div>

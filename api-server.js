@@ -59,6 +59,15 @@ function readBody(req) {
   });
 }
 
+/** 读取界面设置的画布密码凭证（data/canvas-auth.json），无则返回 null */
+function readCanvasAuth() {
+  try {
+    const c = JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'canvas-auth.json'), 'utf8'));
+    if (c && c.username && c.passwordHash) return c;
+  } catch { /* 文件不存在或损坏 */ }
+  return null;
+}
+
 async function route(req, res) {
   const u = new URL(req.url, 'http://x');
   const p = u.pathname;
@@ -316,6 +325,33 @@ async function route(req, res) {
     if (!Object.keys(updated).length) return sendJson(res, 400, { error: 'no fields to save' });
     chat.saveConfig(updated);
     return sendJson(res, 200, { ok: true });
+  }
+
+  /* ---- 画布密码（Node-RED /admin 访问控制，界面可改、立即生效） ---- */
+  // 凭证写 data/canvas-auth.json（已 gitignore），settings.js 的中间件每次请求实时读取
+  if (p === '/api/canvas-auth' && method === 'GET') {
+    // 返回状态（绝不含密码哈希）。source: file=界面设置 / env=.env 环境变量 / none=未开启
+    const c = readCanvasAuth();
+    if (c) return sendJson(res, 200, { enabled: true, username: c.username, source: 'file' });
+    if (process.env.NR_ADMIN_PASS) return sendJson(res, 200, { enabled: true, username: process.env.NR_ADMIN_USER || 'admin', source: 'env' });
+    return sendJson(res, 200, { enabled: false, source: 'none' });
+  }
+  if (p === '/api/canvas-auth' && method === 'POST') {
+    const body = await readBody(req);
+    const password = String(body.password || '');
+    const username = String(body.username || '').trim() || 'admin';
+    const file = path.join(__dirname, 'data', 'canvas-auth.json');
+    if (!password) {
+      // 密码留空 = 取消密码（删除凭证文件）；若 .env 仍有 NR_ADMIN_PASS 则回退生效
+      try { fs.unlinkSync(file); } catch { /* 不存在属正常 */ }
+      const envFallback = !!process.env.NR_ADMIN_PASS;
+      return sendJson(res, 200, { ok: true, enabled: envFallback, source: envFallback ? 'env' : 'none' });
+    }
+    if (password.length < 6) return sendJson(res, 400, { error: '密码至少 6 位' });
+    const hash = require('bcryptjs').hashSync(password, 8);
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, JSON.stringify({ username, passwordHash: hash }, null, 2));
+    return sendJson(res, 200, { ok: true, enabled: true, username, source: 'file' });
   }
 
   /* ---- 关闭工作台 ---- */

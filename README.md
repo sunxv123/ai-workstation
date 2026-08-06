@@ -59,7 +59,8 @@ npm start
 | `EM_CONFIG_USER` | 东方财富客户端用户配置目录 |
 | `SINGLE_INSTANCE_EXES` | 需单实例守护的应用进程名（逗号分隔） |
 | `FIXED_APPS_JSON` | 导航栏固定应用 JSON 数组（不随桌面重扫丢失） |
-| `NR_ADMIN_PASS` | （可选）Node-RED 画布访问密码，设置后访问 `/admin` 需登录 |
+| `NR_ADMIN_PASS` | （可选）Node-RED 画布访问密码，设置后访问 `/admin` 需登录（推荐直接在界面「画布密码」弹窗设置，立即生效） |
+| `NR_ADMIN_USER` | （可选）画布登录用户名，默认 `admin` |
 | `AES_SECRET` | （可选）API Key 加密密钥，设置后密钥 AES-256 加密存储 |
 
 ## 安全说明
@@ -68,7 +69,7 @@ npm start
 - 首页对话弹窗中配置的 Key 仅保存到本地 `data/config.json`，前端接口返回时不含 Key 值
 - **可选加密**：设置环境变量 `AES_SECRET` 后，API Key 将以 AES-256 加密存储于 `data/config.json`，明文不落盘
 - 服务**仅监听本机**（`127.0.0.1`），局域网内其他设备无法访问工作台和画布
-- **可选画布密码**：设置环境变量 `NR_ADMIN_PASS` 后，访问 `/admin` 工作流画布需登录（用户名 `admin`）
+- **可选画布密码**：在首页「工作流 → 🔒 画布密码」弹窗中设置/修改/取消，**立即生效无需重启**（凭证存 `data/canvas-auth.json`，bcrypt 加密，已 gitignore）。也可用环境变量 `NR_ADMIN_PASS` 配置（界面设置的密码优先于环境变量）
 - Claude 的 Key 缺省时也可通过环境变量 `ANTHROPIC_API_KEY` 提供
 - 仓库内置 GitHub Actions 密钥扫描（gitleaks），任何 push 都会自动检查泄露
 
