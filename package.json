@@ -1,0 +1,13 @@
+{
+  "name": "ai-workstation",
+  "version": "0.1.0",
+  "private": true,
+  "description": "AI 智能工作台 - 电脑智能主页 + 工作流画布 + 记忆进化",
+  "scripts": {
+    "start": "node scripts/start-all.js",
+    "scan": "powershell -ExecutionPolicy Bypass -File server/desktop-scan.ps1"
+  },
+  "dependencies": {
+    "node-red": "^4.1.13"
+  }
+}

@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>工作站</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="stylesheet" href="/css/style.css">
+  <!-- 本地离线 UI 组件库 -->
+  <script src="/vendor/gsap.min.js"></script>
+</head>
+<body>
+  <!-- 背景特效层（由 JS 生成） -->
+  <div id="dustLayer"></div>
+
+  <!-- NASA 3D 行星背景（earth-bg.js 渲染） -->
+  <div id="earthBg" style="position:fixed;inset:0;z-index:0;overflow:hidden"></div>
+
+  <!-- NASA 品牌彩条（红橙黄蓝） -->
+  <div class="nasa-stripe" aria-hidden="true">
+    <div class="stripe-seg s-1"></div>
+    <div class="stripe-seg s-2"></div>
+    <div class="stripe-seg s-3"></div>
+    <div class="stripe-seg s-4"></div>
+  </div>
+
+  <!-- 动态光晕跟随光标（GSAP，pointer-events 穿透） -->
+  <div class="cursor-glow" id="cursorGlow"></div>
+
+  <!-- 启动扫描遮罩（入场后淡出） -->
+  <div class="boot-veil" id="bootVeil">
+    <div class="boot-scanline"></div>
+    <div class="boot-grid"></div>
+    <div class="intro-gear">
+      <svg viewBox="0 0 100 100">
+        <circle cx="50" cy="50" r="44" stroke="#2563eb" stroke-width="4" fill="none" stroke-dasharray="6 4"/>
+        <circle cx="50" cy="50" r="32" stroke="#3b82f6" stroke-width="2" fill="none" stroke-dasharray="14 5"/>
+        <circle cx="50" cy="50" r="18" stroke="#60a5fa" stroke-width="3" fill="none" stroke-dasharray="3 4"/>
+        <circle cx="50" cy="50" r="7" fill="#2563eb"/>
+      </svg>
+    </div>
+    <div class="boot-title">
+      <div class="boot-title-line"></div>
+      <span class="boot-title-char">工</span><span class="boot-title-char">作</span><span class="boot-title-char">站</span>
+      <div class="boot-title-line"></div>
+    </div>
+    <div class="boot-sub">PRIME STATION · 稳定专注</div>
+  </div>
+
+  <!-- 顶栏：品牌 + 时间 -->
+  <header class="marquee glass">
+    <div class="marquee-left">
+      <div class="brand-row">
+        <div class="brand-emblem">
+          <svg class="brand-ring" viewBox="0 0 120 120">
+            <circle cx="60" cy="60" r="54" stroke="#2563eb" stroke-width="1.5" fill="none" stroke-dasharray="4 6"/>
+            <circle cx="60" cy="60" r="42" stroke="#3b82f6" stroke-width="1" fill="none" stroke-dasharray="1 5"/>
+            <circle cx="60" cy="60" r="16" stroke="#60a5fa" stroke-width="2.5" fill="none" stroke-dasharray="8 4"/>
+          </svg>
+          <svg class="brand-dot" viewBox="0 0 120 120">
+            <circle cx="60" cy="60" r="4" fill="#2563eb"/>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <h1 class="title" id="glitchTitle"><span class="title-inner">工作站</span></h1>
+          <span class="title-sub" id="greeting">早上好</span>
+        </div>
+      </div>
+    </div>
+    <div class="marquee-right">
+      <div class="time-block">
+        <span class="time" id="clock">--:--</span>
+        <span class="date" id="date"></span>
+      </div>
+      <button class="neon-btn sm" id="btnVoice" title="语音输入" onclick="window.voiceInput && window.voiceInput()"><span class="hoverEffect"><div></div></span>🎤 语音</button>
+      <button class="neon-btn sm" onclick="openWorkflow()"><span class="hoverEffect"><div></div></span>工作流</button>
+      <div class="reject-checkbox" title="勿扰模式：隐藏习惯推荐、变淡资讯">
+        <div class="checkbox-wrapper">
+          <input type="checkbox" id="focusToggle" onchange="toggleFocusMode(this.checked)">
+          <label for="focusToggle">
+            <span class="tick_mark"></span>
+          </label>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- 主体：左侧导航 + 视图区 -->
+  <div class="app-body">
+    <!-- 左侧导航栏（GlassIcons 玻璃图标） -->
+    <nav class="sidebar icon-btns" id="sidebar">
+      <button class="icon-btn active" aria-label="屏保" data-view="screensaver" onclick="switchView('screensaver')">
+        <span class="icon-btn__back" style="background: linear-gradient(hsl(200, 80%, 45%), hsl(180, 70%, 40%))"></span>
+        <span class="icon-btn__front"><span class="icon-btn__icon">🌌</span></span>
+        <span class="icon-btn__label">屏保</span>
+      </button>
+      <button class="icon-btn" data-view="home" aria-label="驾驶舱" onclick="switchView('home')">
+        <span class="icon-btn__back" style="background: linear-gradient(hsl(208, 90%, 50%), hsl(223, 90%, 50%))"></span>
+        <span class="icon-btn__front"><span class="icon-btn__icon">🛰️</span></span>
+        <span class="icon-btn__label">驾驶舱</span>
+      </button>
+      <button class="icon-btn" data-view="files" aria-label="文件" onclick="switchView('files')">
+        <span class="icon-btn__back" style="background: linear-gradient(hsl(283, 90%, 50%), hsl(268, 90%, 50%))"></span>
+        <span class="icon-btn__front"><span class="icon-btn__icon">📁</span></span>
+        <span class="icon-btn__label">文件</span>
+      </button>
+      <button class="icon-btn" data-view="todos" aria-label="待办" onclick="switchView('todos')">
+        <span class="icon-btn__back" style="background: linear-gradient(hsl(123, 90%, 40%), hsl(108, 90%, 40%))"></span>
+        <span class="icon-btn__front"><span class="icon-btn__icon">✅</span></span>
+        <span class="icon-btn__label">待办</span>
+      </button>
+      <button class="icon-btn" data-view="chat" aria-label="对话" onclick="switchView('chat')">
+        <span class="icon-btn__back" style="background: linear-gradient(hsl(43, 90%, 50%), hsl(28, 90%, 50%))"></span>
+        <span class="icon-btn__front"><span class="icon-btn__icon">💬</span></span>
+        <span class="icon-btn__label">对话</span>
+      </button>
+      <div class="nav-spacer"></div>
+      <div class="nav-status"><span class="status-dot"></span></div>
+    </nav>
+
+    <!-- 视图容器 -->
+    <main class="view-container">
+
+      <!-- ===== 首页 ===== -->
+      <section class="view" id="view-home">
+        <!-- 驾驶舱仪表条 -->
+        <div class="cockpit">
+          <div class="gauge-card clickable" id="gaugeTodo" onclick="switchView('todos')">
+            <div class="gauge-label">今日待办</div>
+            <div class="gauge-ring" id="todoRing" style="--pct:0">
+              <svg viewBox="0 0 36 36">
+                <circle class="ring-track" cx="18" cy="18" r="15.5"></circle>
+                <circle class="ring-bar" cx="18" cy="18" r="15.5"></circle>
+              </svg>
+              <span class="ring-text"><b id="todoDoneNum">0</b><i id="todoTotalNum">/0</i></span>
+            </div>
+            <div class="gauge-sub" id="todoPct"></div>
+          </div>
+          <div class="gauge-card" id="gaugeStock">
+            <div class="gauge-label">自选股 · 今日</div>
+            <div class="gauge-main stock-row" id="stockSummary"><span class="gauge-num dim">--</span></div>
+          </div>
+          <div class="gauge-card" id="gaugeWorkflow">
+            <div class="gauge-label">工作流引擎</div>
+            <div class="gauge-main"><span class="gauge-num" id="wfNum">0</span><span class="gauge-unit">个</span></div>
+            <div class="gauge-sub" id="wfState">—</div>
+          </div>
+          <div class="gauge-card" id="gaugeService">
+            <div class="gauge-label">系统服务</div>
+            <div class="gauge-main svc"><span class="svc-dot ok" id="svcApi"></span><span class="svc-dot ok" id="svcNr"></span></div>
+            <div class="gauge-sub" id="svcText">检测中…</div>
+          </div>
+        </div>
+
+        <div class="stage">
+          <!-- 左列：应用启动器（窄） -->
+          <section class="stage-col stage-col-left">
+            <div class="panel app-panel">
+              <div class="panel-head">
+                <h2>应用启动器</h2>
+                <button class="neon-btn sm" onclick="rescanDesktop()"><span class="hoverEffect"><div></div></span>重扫桌面</button>
+              </div>
+              <div class="search-box">
+                <div class="glow-input">
+                  <input type="text" id="appSearch" placeholder="搜索应用…" oninput="filterApps(this.value)">
+                </div>
+              </div>
+              <div class="app-grid" id="appGrid"></div>
+            </div>
+          </section>
+
+          <!-- 中列：今日待办 + 工作流 -->
+          <section class="stage-col stage-col-mid">
+            <div class="panel running-panel">
+              <div class="panel-head">
+                <h2>今日待办</h2>
+                <span class="tag" id="miniTodoCount">0</span>
+              </div>
+              <div class="todo-list" id="miniTodoList"></div>
+              <div class="mini-todo-foot">
+                <button class="ghost-btn sm" onclick="generateTodos()">从建议生成</button>
+                <button class="ghost-btn sm" onclick="switchView('todos')">全部</button>
+              </div>
+            </div>
+            <div class="panel grow">
+              <div class="panel-head">
+                <h2>工作流</h2>
+                <div class="panel-head-right">
+                  <span class="tag" id="wfCount">0</span>
+                  <button class="neon-btn sm" onclick="openNewProject()"><span class="hoverEffect"><div></div></span>＋新建项目</button>
+                  <button class="neon-btn sm" onclick="openWorkflow()"><span class="hoverEffect"><div></div></span>打开画布</button>
+                </div>
+              </div>
+              <div class="workflow-list" id="workflowList"></div>
+            </div>
+          </section>
+
+          <!-- 右列：行情 + 今日待办 + 建议 -->
+          <section class="stage-col stage-col-right">
+            <div class="panel">
+              <div class="panel-head">
+                <h2>行情</h2>
+                <div class="panel-head-right">
+                  <div class="mini-loader" id="stockLoader" style="display:none"><div class="loader"></div></div>
+                  <span class="tag" id="stockStatus">自选</span>
+                </div>
+              </div>
+              <div class="stock-list" id="stockList"></div>
+            </div>
+            <div class="panel grow">
+              <div class="panel-head">
+                <h2>建议</h2>
+                <span class="tag" id="suggestCount">0</span>
+              </div>
+              <div class="suggest-list" id="suggestList"></div>
+            </div>
+          </section>
+        </div>
+
+        <!-- 磁盘占用条 -->
+        <div class="disk-strip" id="diskStrip">
+          <span class="ds-label">磁盘</span>
+          <div class="ds-bars" id="diskBars"></div>
+          <span class="ds-total" id="diskTotal"></span>
+        </div>
+
+        <!-- 底部状态栏 -->
+        <footer class="statusbar">
+          <span class="status-dot"></span>
+          <span id="wfStatus">系统在线</span>
+          <span class="status-sep"></span>
+          <span>工作流引擎 · Node-RED</span>
+          <span class="spacer"></span>
+          <button class="neon-btn sm" onclick="openWorkflow()"><span class="hoverEffect"><div></div></span>打开工作流画布</button>
+          <button class="neon-btn sm shutdown-btn" onclick="shutdownWorkstation()"><span class="hoverEffect"><div></div></span>⏻ 关闭工作台</button>
+        </footer>
+      </section>
+
+      <!-- ===== 文件 ===== -->
+      <section class="view" id="view-files">
+        <div class="panel">
+          <div class="panel-head">
+            <h2>全局搜</h2>
+            <span class="tag">腾讯电脑管家</span>
+          </div>
+          <div class="global-search">
+            <div class="gs-icon">🔍</div>
+            <div class="gs-tip">快速搜索电脑上的文件、应用、设置</div>
+            <button class="neon-btn" onclick="openGlobalSearch()"><span class="hoverEffect"><div></div></span>打开全局搜</button>
+          </div>
+        </div>
+        <div class="panel grow">
+          <div class="panel-head">
+            <h2>磁盘</h2>
+            <div class="panel-head-right">
+              <span class="tag" id="driveStatus">自动检测</span>
+              <button class="neon-btn sm" onclick="refreshDrives()"><span class="hoverEffect"><div></div></span>刷新</button>
+            </div>
+          </div>
+          <div class="drive-grid" id="driveGrid"></div>
+          <div class="drive-breadcrumb" id="driveBreadcrumb"></div>
+          <div class="drive-entries" id="driveEntries"></div>
+        </div>
+        <div class="panel grow">
+          <div class="panel-head">
+            <h2>最近打开</h2>
+            <div class="panel-head-right">
+              <span class="tag" id="recentDirsCount">0</span>
+              <button class="neon-btn sm" onclick="loadRecentDirs()"><span class="hoverEffect"><div></div></span>刷新</button>
+            </div>
+          </div>
+          <div class="recent-dirs" id="recentDirsList"></div>
+        </div>
+      </section>
+
+      <!-- ===== 待办 ===== -->
+      <section class="view" id="view-todos">
+        <div class="panel">
+          <div class="panel-head">
+            <h2>待办事项</h2>
+            <div class="panel-head-right">
+              <span class="tag" id="todoCount">0</span>
+              <button class="neon-btn sm" onclick="generateTodos()"><span class="hoverEffect"><div></div></span>从建议生成</button>
+            </div>
+          </div>
+          <div class="todo-input">
+            <div class="glow-input">
+              <input type="text" id="todoInput" placeholder="新增待办…" onkeydown="if(event.key==='Enter')addTodo()">
+            </div>
+            <button class="neon-btn sm" onclick="addTodo()"><span class="hoverEffect"><div></div></span>添加</button>
+          </div>
+          <div class="todo-meta">
+            <select id="todoPriority" title="优先级">
+              <option value="high">高优先级</option>
+              <option value="medium" selected>中优先级</option>
+              <option value="low">低优先级</option>
+            </select>
+            <label class="todo-urgent"><input type="checkbox" id="todoUrgent"> 急</label>
+            <select id="todoRepeat" title="周期" onchange="onRepeatChange()">
+              <option value="">不重复</option>
+              <option value="daily">每天</option>
+              <option value="weekly">每周</option>
+              <option value="monthly">每月</option>
+              <option value="yearly">每年</option>
+            </select>
+            <select id="todoWeekday" class="repeat-opt" data-repeat="weekly" hidden>
+              <option value="1">周一</option><option value="2">周二</option><option value="3">周三</option>
+              <option value="4">周四</option><option value="5">周五</option><option value="6">周六</option><option value="0">周日</option>
+            </select>
+            <select id="todoDayOfMonth" class="repeat-opt" data-repeat="monthly" hidden>
+              <option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option><option>9</option><option>10</option><option>11</option><option>12</option><option>13</option><option>14</option><option>15</option><option>16</option><option>17</option><option>18</option><option>19</option><option>20</option><option>21</option><option>22</option><option>23</option><option>24</option><option>25</option><option>26</option><option>27</option><option>28</option><option>29</option><option>30</option><option>31</option>
+            </select>
+            <select id="todoMonth" class="repeat-opt" data-repeat="yearly" hidden>
+              <option value="1">1月</option><option value="2">2月</option><option value="3">3月</option><option value="4">4月</option><option value="5">5月</option><option value="6">6月</option><option value="7">7月</option><option value="8">8月</option><option value="9">9月</option><option value="10">10月</option><option value="11">11月</option><option value="12">12月</option>
+            </select>
+            <select id="todoDayOfYear" class="repeat-opt" data-repeat="yearly" hidden>
+              <option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option><option>9</option><option>10</option><option>11</option><option>12</option><option>13</option><option>14</option><option>15</option><option>16</option><option>17</option><option>18</option><option>19</option><option>20</option><option>21</option><option>22</option><option>23</option><option>24</option><option>25</option><option>26</option><option>27</option><option>28</option><option>29</option><option>30</option><option>31</option>
+            </select>
+            <input type="date" id="todoDue" title="到期日（非周期待办可选）">
+          </div>
+          <div class="todo-list" id="todoList"></div>
+        </div>
+      </section>
+
+      <!-- ===== 对话 ===== -->
+      <section class="view" id="view-chat">
+        <div class="chat-wrap">
+          <div class="chat-head">
+            <h2>AI 对话</h2>
+            <select id="chatProvider" class="chat-select" onchange="onProviderChange(this.value)"><option>加载中…</option></select>
+            <select id="chatModel" class="chat-select" onchange="onModelChange(this.value)"><option>—</option></select>
+            <button class="neon-btn sm" onclick="openChatSettings()"><span class="hoverEffect"><div></div></span>⚙ 设置</button>
+            <span class="tag" id="chatStatus">未连接</span>
+          </div>
+          <div class="chat-messages" id="chatMessages">
+            <div class="chat-empty">输入问题，开始对话。</div>
+          </div>
+          <div class="chat-composer">
+            <div class="neon-input-wrap" style="flex:1">
+              <div class="darkBorderBg"></div>
+              <div class="glow"></div>
+              <div class="white"></div>
+              <div class="border"></div>
+              <input type="text" id="chatInput" class="input" placeholder="输入消息…" onkeydown="if(event.key==='Enter')sendChat()">
+            </div>
+            <button class="neon-btn" id="chatSendBtn" onclick="sendChat()"><span class="hoverEffect"><div></div></span>发送</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===== 屏保视图：星系背景 + 四周仪表盘（中央留空给 3D 地球） ===== -->
+      <section class="view screensaver-view active" id="view-screensaver" onclick="exitScreensaver(event)">
+        <div class="ss-head">
+          <span class="ss-title">OBSERVATORY</span>
+          <span class="ss-hint">点击任意处返回驾驶舱</span>
+        </div>
+        <div class="ss-gauge ss-gauge-tl" id="ssGaugeTodo" onclick="event.stopPropagation();switchView('todos')">
+          <div class="gauge-label">今日待办</div>
+          <div class="gauge-ring" id="ssTodoRing" style="--pct:0">
+            <svg viewBox="0 0 36 36">
+              <circle class="ring-track" cx="18" cy="18" r="15.5"></circle>
+              <circle class="ring-bar" cx="18" cy="18" r="15.5"></circle>
+            </svg>
+            <span class="ring-text"><b id="ssTodoDoneNum">0</b><i id="ssTodoTotalNum">/0</i></span>
+          </div>
+          <div class="gauge-sub" id="ssTodoPct"></div>
+        </div>
+        <div class="ss-gauge ss-gauge-tr" id="ssGaugeStock">
+          <div class="gauge-label">自选股 · 今日</div>
+          <div class="gauge-main stock-row" id="ssStockSummary"><span class="gauge-num dim">--</span></div>
+        </div>
+        <div class="ss-gauge ss-gauge-bl" id="ssGaugeWorkflow">
+          <div class="gauge-label">工作流引擎</div>
+          <div class="gauge-main"><span class="gauge-num" id="ssWfNum">0</span><span class="gauge-unit">个</span></div>
+          <div class="gauge-sub" id="ssWfState">—</div>
+        </div>
+        <div class="ss-gauge ss-gauge-br" id="ssGaugeService">
+          <div class="gauge-label">系统服务</div>
+          <div class="gauge-main svc"><span class="svc-dot ok" id="ssSvcApi"></span><span class="svc-dot ok" id="ssSvcNr"></span></div>
+          <div class="gauge-sub" id="ssSvcText">检测中…</div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- 底部资讯跑马灯（logoloop 驱动） -->
+  <div class="ticker-wrap" id="tickerWrap">
+    <div class="ticker-label">资讯</div>
+    <div id="tickerMount"><!-- 由 logoloop 生成 --></div>
+  </div>
+
+  <!-- 自选股配置 -->
+  <div class="modal" id="watchlistModal">
+    <div class="modal-card">
+      <h3>自选股配置</h3>
+      <p class="modal-tip">输入 6 位股票代码，逗号分隔。保存后自动刷新行情。</p>
+      <textarea id="watchlistInput" rows="4" placeholder="600000,000001,300124"></textarea>
+      <div class="modal-actions">
+        <button class="neon-btn sm" onclick="closeWatchlist()"><span class="hoverEffect"><div></div></span>取消</button>
+        <button class="neon-btn sm" onclick="saveWatchlist()"><span class="hoverEffect"><div></div></span>保存</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 新建项目 -->
+  <div class="modal" id="newProjectModal">
+    <div class="modal-card">
+      <h3>新建项目</h3>
+      <p class="modal-tip">将在项目根目录下自动编号创建项目骨架（含全部子文件夹）。编号系统自动分配。项目根目录需在服务端环境变量 <b>PROJECT_ROOT</b> 中配置。</p>
+      <div class="glow-input">
+        <input type="text" id="projectNameInput" placeholder="输入项目名称…" maxlength="40" onkeydown="if(event.key==='Enter')confirmNewProject()">
+      </div>
+      <div class="project-num-tip" id="projectNumTip">下一个编号：<b>—</b></div>
+      <div class="modal-actions">
+        <button class="neon-btn sm" onclick="closeNewProject()"><span class="hoverEffect"><div></div></span>取消</button>
+        <button class="neon-btn sm" onclick="confirmNewProject()"><span class="hoverEffect"><div></div></span>创建</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 模型设置 -->
+  <div class="modal" id="chatSettingsModal">
+    <div class="modal-card" style="width:min(560px,92vw)">
+      <h3>模型设置</h3>
+      <p class="modal-tip">各供应商独立保存 API Key，模型可在此选择默认项。</p>
+      <div class="settings-list" id="settingsProviderList"></div>
+      <div class="modal-actions">
+        <button class="neon-btn sm" onclick="closeChatSettings()"><span class="hoverEffect"><div></div></span>取消</button>
+        <button class="neon-btn sm" onclick="saveChatSettings()"><span class="hoverEffect"><div></div></span>保存</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/js/letter-glitch.js"></script>
+  <script src="/js/logoloop.js"></script>
+  <script src="/js/app.js"></script>
+  <!-- NASA 3D 行星背景（r128 全局版 three，与 module 版无冲突） -->
+  <script defer src="/vendor/three.min.js"></script>
+  <script defer src="/vendor/simplex-noise.min.js"></script>
+  <script defer src="/js/earth-bg.js"></script>
+</body>
+</html>

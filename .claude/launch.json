@@ -1,0 +1,15 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "workstation",
+      "url": "http://localhost:1880/"
+    },
+    {
+      "name": "workstation-preview",
+      "runtimeExecutable": "python",
+      "runtimeArgs": ["-m", "http.server", "18080", "--directory", "public"],
+      "port": 18080
+    }
+  ]
+}

@@ -1,0 +1,357 @@
+[
+    {
+        "id": "tab-cc-claude",
+        "type": "tab",
+        "label": "CC Switch + Claude-一键运行",
+        "disabled": false,
+        "info": ""
+    },
+    {
+        "id": "tab-new-project",
+        "type": "tab",
+        "label": "新建项目文件夹架构-一键新建",
+        "disabled": false,
+        "info": ""
+    },
+    {
+        "id": "inj-cc-claude",
+        "type": "inject",
+        "z": "tab-cc-claude",
+        "name": "▶ CC Switch + Claude",
+        "repeat": "",
+        "crontab": "",
+        "once": false,
+        "topic": "",
+        "payload": "",
+        "payloadType": "date",
+        "x": 90,
+        "y": 40,
+        "wires": [
+            [
+                "fn-cc1"
+            ]
+        ]
+    },
+    {
+        "id": "fn-cc1",
+        "type": "function",
+        "z": "tab-cc-claude",
+        "name": "param CC Switch",
+        "func": "msg.payload = {name: 'CC Switch'};\nreturn msg;",
+        "outputs": 1,
+        "x": 290,
+        "y": 40,
+        "wires": [
+            [
+                "req-cc1"
+            ]
+        ]
+    },
+    {
+        "id": "req-cc1",
+        "type": "http request",
+        "z": "tab-cc-claude",
+        "name": "启动 CC Switch",
+        "method": "POST",
+        "ret": "obj",
+        "url": "http://localhost:1999/api/launch",
+        "tls": "",
+        "headers": [
+            {
+                "key": "Content-Type",
+                "value": "application/json"
+            }
+        ],
+        "x": 490,
+        "y": 40,
+        "wires": [
+            [
+                "fn-cc2"
+            ]
+        ]
+    },
+    {
+        "id": "fn-cc2",
+        "type": "function",
+        "z": "tab-cc-claude",
+        "name": "param Claude",
+        "func": "msg.payload = {name: 'Claude'};\nreturn msg;",
+        "outputs": 1,
+        "x": 690,
+        "y": 40,
+        "wires": [
+            [
+                "req-cc2"
+            ]
+        ]
+    },
+    {
+        "id": "req-cc2",
+        "type": "http request",
+        "z": "tab-cc-claude",
+        "name": "启动 Claude",
+        "method": "POST",
+        "ret": "obj",
+        "url": "http://localhost:1999/api/launch",
+        "tls": "",
+        "headers": [
+            {
+                "key": "Content-Type",
+                "value": "application/json"
+            }
+        ],
+        "x": 890,
+        "y": 40,
+        "wires": [
+            [
+                "dbg-cc-claude"
+            ]
+        ]
+    },
+    {
+        "id": "dbg-cc-claude",
+        "type": "debug",
+        "z": "tab-cc-claude",
+        "name": "完成",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "x": 90,
+        "y": 160,
+        "wires": []
+    },
+    {
+        "id": "inj-new-project",
+        "type": "inject",
+        "z": "tab-new-project",
+        "name": "▶ 新建项目文件夹架构",
+        "props": [
+            {
+                "p": "payload"
+            },
+            {
+                "p": "topic",
+                "vt": "str"
+            }
+        ],
+        "repeat": "",
+        "crontab": "",
+        "once": false,
+        "onceDelay": "",
+        "topic": "",
+        "payload": "",
+        "payloadType": "date",
+        "x": 120,
+        "y": 40,
+        "wires": [
+            [
+                "fn-np"
+            ]
+        ]
+    },
+    {
+        "id": "fn-np",
+        "type": "function",
+        "z": "tab-new-project",
+        "name": "取项目名",
+        "func": "// 项目名来源：工作流触发时可携带 msg.name\n// 画布中手动运行但没给名字时，回退到默认名\nif (!msg.name || String(msg.name).trim() === '') {\n    msg.payload = { name: '新项目' };\n} else {\n    msg.payload = { name: String(msg.name).trim() };\n}\nreturn msg;",
+        "outputs": 1,
+        "x": 280,
+        "y": 40,
+        "wires": [
+            [
+                "req-np"
+            ]
+        ]
+    },
+    {
+        "id": "req-np",
+        "type": "http request",
+        "z": "tab-new-project",
+        "name": "新建项目",
+        "method": "POST",
+        "ret": "obj",
+        "url": "http://localhost:1999/api/project/new",
+        "tls": "",
+        "headers": [
+            {
+                "key": "Content-Type",
+                "value": "application/json"
+            }
+        ],
+        "x": 480,
+        "y": 40,
+        "wires": [
+            [
+                "fn-np-open"
+            ]
+        ]
+    },
+    {
+        "id": "fn-np-open",
+        "type": "function",
+        "z": "tab-new-project",
+        "name": "取项目路径",
+        "func": "// 创建接口返回 { ok, root, number, dirs }，取出 root 作为打开目标\nif (msg.payload && msg.payload.root) {\n    msg.payload = { path: msg.payload.root };\n} else {\n    msg.payload = { path: null };\n}\nreturn msg;",
+        "outputs": 1,
+        "x": 680,
+        "y": 40,
+        "wires": [
+            [
+                "req-np-open"
+            ]
+        ]
+    },
+    {
+        "id": "req-np-open",
+        "type": "http request",
+        "z": "tab-new-project",
+        "name": "打开项目文件夹",
+        "method": "POST",
+        "ret": "obj",
+        "url": "http://localhost:1999/api/open",
+        "tls": "",
+        "headers": [
+            {
+                "key": "Content-Type",
+                "value": "application/json"
+            }
+        ],
+        "x": 880,
+        "y": 40,
+        "wires": [
+            [
+                "dbg-np"
+            ]
+        ]
+    },
+    {
+        "id": "dbg-np",
+        "type": "debug",
+        "z": "tab-new-project",
+        "name": "结果",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "x": 90,
+        "y": 160,
+        "wires": []
+    },
+    {
+        "id": "tab-wechat",
+        "type": "tab",
+        "label": "微信+企业微信-一键开启",
+        "disabled": false,
+        "info": ""
+    },
+    {
+        "id": "inj-wechat",
+        "type": "inject",
+        "z": "tab-wechat",
+        "name": "▶ 微信 + 企业微信",
+        "repeat": "",
+        "crontab": "",
+        "once": false,
+        "topic": "",
+        "payload": "",
+        "payloadType": "date",
+        "x": 90,
+        "y": 40,
+        "wires": [
+            [
+                "fn-wx1"
+            ]
+        ]
+    },
+    {
+        "id": "fn-wx1",
+        "type": "function",
+        "z": "tab-wechat",
+        "name": "param 微信",
+        "func": "msg.payload = {name: '微信'};\nreturn msg;",
+        "outputs": 1,
+        "x": 290,
+        "y": 40,
+        "wires": [
+            [
+                "req-wx1"
+            ]
+        ]
+    },
+    {
+        "id": "req-wx1",
+        "type": "http request",
+        "z": "tab-wechat",
+        "name": "启动微信",
+        "method": "POST",
+        "ret": "obj",
+        "url": "http://localhost:1999/api/launch",
+        "tls": "",
+        "headers": [
+            {
+                "key": "Content-Type",
+                "value": "application/json"
+            }
+        ],
+        "x": 490,
+        "y": 40,
+        "wires": [
+            [
+                "fn-wx2"
+            ]
+        ]
+    },
+    {
+        "id": "fn-wx2",
+        "type": "function",
+        "z": "tab-wechat",
+        "name": "param 企业微信",
+        "func": "msg.payload = {name: '企业微信'};\nreturn msg;",
+        "outputs": 1,
+        "x": 690,
+        "y": 40,
+        "wires": [
+            [
+                "req-wx2"
+            ]
+        ]
+    },
+    {
+        "id": "req-wx2",
+        "type": "http request",
+        "z": "tab-wechat",
+        "name": "启动企业微信",
+        "method": "POST",
+        "ret": "obj",
+        "url": "http://localhost:1999/api/launch",
+        "tls": "",
+        "headers": [
+            {
+                "key": "Content-Type",
+                "value": "application/json"
+            }
+        ],
+        "x": 890,
+        "y": 40,
+        "wires": [
+            [
+                "dbg-wechat"
+            ]
+        ]
+    },
+    {
+        "id": "dbg-wechat",
+        "type": "debug",
+        "z": "tab-wechat",
+        "name": "完成",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "x": 90,
+        "y": 160,
+        "wires": []
+    }
+]

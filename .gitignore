@@ -1,0 +1,51 @@
+# 依赖
+node_modules/
+
+# Edge 浏览器 profile（95M，非源码）
+edge-kiosk-profile/
+
+# 日志
+*.log
+all.log
+api.log
+server.log
+
+# Node-RED 运行时状态与备份
+.config.nodes.json
+.config.nodes.json.backup
+.config.runtime.json
+.config.runtime.json.backup
+.config.users.json
+.config.users.json.backup
+.flows.json.backup
+
+# Python 缓存
+__pycache__/
+*.pyc
+
+# 运行时生成 / 扫描结果（非源码）：整目录忽略，仅保留说明文档
+data/*
+!data/README.md
+
+# 错误命名的残留文件（路径拼接）
+claudeworkstationdatastock-watchlist.json
+
+# 敏感配置：API Key（本地保留，不入库）
+data/config.json
+
+# 本地个人路径配置（API Key / 个人路径，不入库）
+.env
+
+# 临时
+.DS_Store
+Thumbs.db
+*.tmp
+*.bak
+
+# 重设计实验页（保留在磁盘参考，不入库）
+public/cyber-final.html
+public/cyber-shock.html
+public/cool-showcase.html
+public/design-showcase.html
+public/four-skins.html
+
