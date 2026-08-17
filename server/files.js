@@ -71,35 +71,43 @@ async function listDir(p) {
 }
 
 /** 递归搜索文件名（限定目录，带超时），返回匹配路径列表 */
-function searchFiles(q, rootDir, limit = 40, timeoutMs = 6000) {
-  return new Promise((resolve) => {
-    const results = [];
-    let done = false;
-    const timer = setTimeout(() => { done = true; resolve(results.slice(0, limit)); }, timeoutMs);
-    const walk = (dir, depth) => {
-      if (done || results.length >= limit || depth > 5) return;
-      let items;
-      try { items = fs.readdirSync(dir, { withFileTypes: true }); }
-      catch { return; }
-      for (const e of items) {
-        if (done || results.length >= limit) break;
-        const name = e.name;
-        if (name.startsWith('$') || name === 'System Volume Information' || name === 'node_modules' || name === '.git') continue;
-        if (name.toLowerCase().includes(q)) {
-          results.push({ name, path: path.join(dir, name), isDir: e.isDirectory() });
-          if (results.length >= limit) break;
-        }
-        if (e.isDirectory() && depth < 5) {
-          try {
-            walk(path.join(dir, name), depth + 1);
-          } catch {}
-        }
+async function searchFiles(q, rootDir, limit = 40, timeoutMs = 6000) {
+  const results = [];
+  const lowerQuery = String(q || '').toLowerCase();
+  let timedOut = false;
+  const timer = setTimeout(() => {
+    timedOut = true;
+  }, timeoutMs);
+
+  async function walk(dir, depth) {
+    if (timedOut || results.length >= limit || depth > 5) return;
+    let entries;
+    try {
+      entries = await fs.promises.readdir(dir, { withFileTypes: true });
+    } catch {
+      return;
+    }
+
+    for (const entry of entries) {
+      if (timedOut || results.length >= limit) break;
+      const name = entry.name;
+      if (name.startsWith('$') || name === 'System Volume Information' || name === 'node_modules' || name === '.git') continue;
+      if (name.toLowerCase().includes(lowerQuery)) {
+        results.push({ name, path: path.join(dir, name), isDir: entry.isDirectory() });
       }
-    };
-    walk(rootDir, 0);
+      if (entry.isDirectory() && depth < 5 && !timedOut && results.length < limit) {
+        await new Promise((resolve) => setImmediate(resolve));
+        await walk(path.join(dir, name), depth + 1);
+      }
+    }
+  }
+
+  try {
+    await walk(rootDir, 0);
+    return results.slice(0, limit);
+  } finally {
     clearTimeout(timer);
-    resolve(results.slice(0, limit));
-  });
+  }
 }
 
 /** 搜索：遍历固定目录 + 所有磁盘根（浅层） */
@@ -162,4 +170,4 @@ function getRecentDirs() {
 
 const os_homedir = () => process.env.USERPROFILE || '';
 
-module.exports = { getDrives, listDir, searchAll, openPath, getRecentDirs };
+module.exports = { getDrives, listDir, searchFiles, searchAll, openPath, getRecentDirs };
