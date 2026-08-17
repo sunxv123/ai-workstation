@@ -27,6 +27,8 @@ __pycache__/
 # 运行时生成 / 扫描结果（非源码）：整目录忽略，仅保留说明文档
 data/*
 !data/README.md
+data/inbox.json
+data/inbox-settings.json
 
 # 错误命名的残留文件（路径拼接）
 claudeworkstationdatastock-watchlist.json

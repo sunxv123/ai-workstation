@@ -29,6 +29,12 @@ const { loadFeishuConfig, saveFeishuConfig } = require('./channels/feishu');
 const { checkAuth } = require('./lib/auth');
 const inbox = require('./inbox');
 
+function isWebhookRequest(req) {
+  if (req.method !== 'POST') return false;
+  const pathname = new URL(req.url, 'http://x').pathname;
+  return pathname === '/api/channels/feishu/webhook' || pathname === '/api/channels/webhook/incoming';
+}
+
 /**
  * 处理渠道与收件箱相关路由
  * @returns true 表示已处理（调用方应 return），false 表示不匹配
@@ -41,7 +47,7 @@ async function handle(req, res, sendJson, readBody) {
   const isInboxRoute = p === '/api/inbox' || p.startsWith('/api/inbox/');
   if (!isChannelRoute && !isInboxRoute) return false;
 
-  const isWebhook = p === '/api/channels/feishu/webhook' || p === '/api/channels/webhook/incoming';
+  const isWebhook = isWebhookRequest(req);
   if (!isWebhook && !checkAuth(req, res)) return true;
 
   const respond = (statusCode, data) => {
@@ -171,4 +177,4 @@ async function handle(req, res, sendJson, readBody) {
   return false; // 未匹配
 }
 
-module.exports = { handle };
+module.exports = { handle, isWebhookRequest };

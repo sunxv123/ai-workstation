@@ -4,6 +4,7 @@
 const http = require('http');
 
 const { ROUTES } = require('./server/api-routes');
+const channelRoutes = require('./server/channel-routes');
 const { checkAuth, corsHeaders } = require('./server/lib/auth');
 const { createRouter } = require('./server/lib/router');
 
@@ -37,6 +38,7 @@ function readBody(req) {
 }
 
 async function route(req, res) {
+  if (await channelRoutes.handle(req, res, sendJson, readBody)) return;
   const handled = await dispatch(req, res, { sendJson, readBody });
   if (!handled) {
     const pathname = new URL(req.url, 'http://localhost').pathname;
@@ -50,7 +52,7 @@ function createApiServer() {
       res.writeHead(204, corsHeaders(req));
       return res.end();
     }
-    if (!checkAuth(req, res)) return;
+    if (!checkAuth(req, res, { webhook: channelRoutes.isWebhookRequest(req) })) return;
     route(req, res).catch((error) => {
       if (!res.headersSent) sendJson(req, res, 500, { error: String(error) });
     });

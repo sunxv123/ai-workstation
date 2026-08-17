@@ -758,14 +758,19 @@ function renderTodos(todos) {
   const open = todos.filter((t) => !t.done);
   const done = todos.filter((t) => t.done);
   document.getElementById('todoCount').textContent = open.length;
-  const render = (t) => `
-    <div class="todo-item ${t.done ? 'done' : ''}">
-      <div class="todo-check" onclick="toggleTodo('${t.id}')">✓</div>
-      <span class="todo-text">${escapeHtml(t.text)}</span>
-      <span class="todo-badges">${todoBadges(t)}</span>
-      <span class="todo-src ${t.source}">${t.source === 'auto' ? '自动' : '手动'}</span>
-      <button class="todo-del" onclick="deleteTodo('${t.id}')" title="删除">✕</button>
-    </div>`;
+  const render = (t) => {
+    const fromChannel = String(t.source || '').startsWith('channel:');
+    const sourceClass = fromChannel ? 'channel' : t.source === 'auto' ? 'auto' : 'manual';
+    const sourceLabel = fromChannel ? '渠道' : t.source === 'auto' ? '自动' : '手动';
+    return `
+      <div class="todo-item ${t.done ? 'done' : ''}">
+        <div class="todo-check" onclick="toggleTodo('${t.id}')">✓</div>
+        <span class="todo-text">${escapeHtml(t.text)}</span>
+        <span class="todo-badges">${todoBadges(t)}</span>
+        <span class="todo-src ${sourceClass}">${sourceLabel}</span>
+        <button class="todo-del" onclick="deleteTodo('${t.id}')" title="删除">✕</button>
+      </div>`;
+  };
   list.innerHTML =
     [...open, ...done].map(render).join('') || '<div class="file-empty">暂无待办。可从建议自动生成，或手动新增。</div>';
 }

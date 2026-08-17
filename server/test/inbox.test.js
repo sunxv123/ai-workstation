@@ -132,7 +132,8 @@ describe('Feature A shared persistence', () => {
     assert.deepStrictEqual(inbox.loadSettings(), {
       mode: 'auto',
       expireHours: 24,
-      confidenceThreshold: 0.7
+      confidenceThreshold: 0.7,
+      enableChannels: { feishu: true, webhook: true }
     });
   });
 

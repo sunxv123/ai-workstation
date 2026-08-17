@@ -19,22 +19,33 @@ const store = require('./lib/store');
 const DATA_DIR = process.env.WORKSTATION_DATA_DIR || path.join(__dirname, '..', 'data');
 const INBOX_FILE = path.join(DATA_DIR, 'inbox.json');
 const SETTINGS_FILE = path.join(DATA_DIR, 'inbox-settings.json');
+const DEFAULT_SETTINGS = {
+  mode: 'confirm',
+  confidenceThreshold: 0.85,
+  expireHours: 72,
+  enableChannels: {
+    feishu: true,
+    webhook: true
+  }
+};
 
 /* ---------- 配置 ---------- */
-function loadSettings() {
-  return store.readJson(SETTINGS_FILE, {
-    mode: 'confirm', // 'confirm' | 'auto' | 'auto_all'
-    confidenceThreshold: 0.85, // auto 模式下直接创建的置信度阈值
-    expireHours: 72, // pending 条目过期时间（小时）
+function normalizeSettings(settings) {
+  return {
+    ...DEFAULT_SETTINGS,
+    ...settings,
     enableChannels: {
-      // 各渠道开关
-      feishu: true,
-      webhook: true
+      ...DEFAULT_SETTINGS.enableChannels,
+      ...(settings && settings.enableChannels)
     }
-  });
+  };
+}
+
+function loadSettings() {
+  return normalizeSettings(store.readJson(SETTINGS_FILE, {}));
 }
 function saveSettings(updates) {
-  return store.updateJsonSync(SETTINGS_FILE, (current) => ({ ...current, ...updates }), {});
+  return store.updateJsonSync(SETTINGS_FILE, (current) => normalizeSettings({ ...current, ...updates }), {});
 }
 
 /* ---------- Inbox 操作 ---------- */
