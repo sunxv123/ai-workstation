@@ -47,7 +47,8 @@ function listInbox(filter = 'pending') {
   // 标记过期
   let changed = false;
   for (const item of items) {
-    if (item.status === 'pending' && now - item.createdAt > expireMs) {
+    const createdAt = Date.parse(item.createdAt);
+    if (item.status === 'pending' && Number.isFinite(createdAt) && now - createdAt > expireMs) {
       item.status = 'expired';
       changed = true;
     }
@@ -120,6 +121,10 @@ function approveItem(id, overrides = {}) {
       const item = items.find((i) => i.id === id);
       if (!item) {
         result = { error: '条目不存在' };
+        return items;
+      }
+      if (item.status === 'approved' && item.todoId) {
+        result = { ok: true, todoId: item.todoId, alreadyApproved: true };
         return items;
       }
       if (item.status !== 'pending') {

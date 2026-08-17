@@ -46,9 +46,23 @@ const SYSTEM_PROMPT = `你是一个任务提取助手。用户会给你一条来
 输出：{"isTask":false,"title":"","description":"","assignee":"","deadline":"","priority":"medium","tags":[],"confidence":0.95,"reason":"纯问候，无任务意图"}`;
 
 /* ---------- 规则降级（无 LLM 时） ---------- */
-function ruleBasedParse(text) {
-  const now = new Date();
-  const todayStr = now.toISOString().slice(0, 10);
+function localDateString(date) {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+function parseBaseDate(today) {
+  const match = String(today || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!match) return new Date();
+  const date = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+  return localDateString(date) === today ? date : new Date();
+}
+
+function ruleBasedParse(text, opts = {}) {
+  const now = parseBaseDate(opts.today);
+  const todayStr = localDateString(now);
 
   // 动作词触发
   const actionWords =
@@ -60,13 +74,13 @@ function ruleBasedParse(text) {
   const tomorrow = new Date(now);
   tomorrow.setDate(tomorrow.getDate() + 1);
   if (/今天|today/i.test(text)) deadline = todayStr;
-  else if (/明天|tomorrow/i.test(text)) deadline = tomorrow.toISOString().slice(0, 10);
+  else if (/明天|tomorrow/i.test(text)) deadline = localDateString(tomorrow);
   else if (/下周一/.test(text)) {
     const day = now.getDay();
     const delta = day === 0 ? 1 : 8 - day;
     const d = new Date(now);
     d.setDate(d.getDate() + delta);
-    deadline = d.toISOString().slice(0, 10);
+    deadline = localDateString(d);
   } else {
     // 绝对日期 YYYY-MM-DD
     const m = text.match(/(\d{4})-(\d{1,2})-(\d{1,2})/);
@@ -131,7 +145,7 @@ async function parseMessage(msg, opts = {}) {
   const activeKey = chat.getActiveKey();
   if (!activeKey) {
     // 降级：规则匹配
-    return ruleBasedParse(text);
+    return ruleBasedParse(text, opts);
   }
 
   try {
@@ -169,7 +183,7 @@ async function parseMessage(msg, opts = {}) {
   } catch (e) {
     console.error('[task-parser] LLM parse failed:', e.message);
     // 降级到规则匹配
-    return ruleBasedParse(text);
+    return ruleBasedParse(text, opts);
   }
 }
 

@@ -186,6 +186,7 @@ function toggleTodo(id) {
       if (!toggled) return todos;
       toggled.done = !toggled.done;
       if (toggled.done) toggled.doneAt = new Date().toISOString();
+      else toggled.doneAt = null;
       return todos;
     },
     []

@@ -169,6 +169,58 @@ describe('Feature A shared persistence', () => {
     assert.deepStrictEqual(inbox.listInbox('all'), []);
   });
 
+  test('approves a pending item once and returns the original todo for duplicate approval', () => {
+    const item = inbox.addInboxItem(message(1), parsed(1));
+
+    const first = inbox.approveItem(item.id, { title: 'approved title', priority: 'high' });
+    const second = inbox.approveItem(item.id);
+
+    assert.strictEqual(first.ok, true);
+    assert.strictEqual(second.ok, true);
+    assert.strictEqual(second.todoId, first.todoId);
+    const todoItems = JSON.parse(fs.readFileSync(path.join(TEST_DIR, 'todos.json'), 'utf8'));
+    assert.strictEqual(todoItems.length, 1);
+    assert.strictEqual(todoItems[0].text, 'approved title');
+    assert.strictEqual(todoItems[0].urgent, true);
+  });
+
+  test('rejects a pending item without creating a todo', () => {
+    const item = inbox.addInboxItem(message(2), parsed(2));
+
+    assert.deepStrictEqual(inbox.rejectItem(item.id, 'not actionable'), { ok: true });
+    assert.match(inbox.approveItem(item.id).error, /状态/);
+    const [rejected] = inbox.listInbox('rejected');
+    assert.strictEqual(rejected.rejectReason, 'not actionable');
+    assert.strictEqual(fs.existsSync(path.join(TEST_DIR, 'todos.json')), false);
+  });
+
+  test('expires pending items based on their creation timestamp', () => {
+    inbox.saveSettings({ expireHours: 1 });
+    const item = inbox.addInboxItem(message(3), parsed(3));
+    const file = path.join(TEST_DIR, 'inbox.json');
+    const items = JSON.parse(fs.readFileSync(file, 'utf8'));
+    items[0].createdAt = new Date(Date.now() - 2 * 3600 * 1000).toISOString();
+    fs.writeFileSync(file, JSON.stringify(items), 'utf8');
+
+    assert.deepStrictEqual(inbox.listInbox('pending'), []);
+    assert.strictEqual(inbox.listInbox('expired')[0].id, item.id);
+  });
+
+  test('auto-create persists one todo and an approved audit item', () => {
+    const todo = inbox.autoCreateTodo(message(4), {
+      ...parsed(4),
+      priority: 'high',
+      deadline: '2026-08-20'
+    });
+
+    const [audit] = inbox.listInbox('approved');
+    assert.strictEqual(audit.todoId, todo.id);
+    assert.strictEqual(audit.approvedBy, 'auto');
+    assert.strictEqual(todo.source, 'channel:webhook');
+    assert.strictEqual(todo.nextDue, '2026-08-20');
+    assert.strictEqual(todo.urgent, true);
+  });
+
   test('Feature A modules have no local or inline JSON file helpers', () => {
     const inboxSource = fs.readFileSync(path.join(__dirname, '..', 'inbox.js'), 'utf8');
     const feishuSource = fs.readFileSync(path.join(__dirname, '..', 'channels', 'feishu.js'), 'utf8');
