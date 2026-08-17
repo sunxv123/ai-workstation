@@ -8,6 +8,7 @@
     "scan": "powershell -ExecutionPolicy Bypass -File server/desktop-scan.ps1"
   },
   "dependencies": {
+    "bcryptjs": "^2.4.3",
     "node-red": "^4.1.13"
   }
 }

@@ -1,5 +1,6 @@
 # 依赖
 node_modules/
+.npm-cache/
 
 # Edge 浏览器 profile（95M，非源码）
 edge-kiosk-profile/
