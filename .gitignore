@@ -33,6 +33,7 @@ claudeworkstationdatastock-watchlist.json
 
 # 敏感配置：API Key（本地保留，不入库）
 data/config.json
+data/.api-token
 
 # 本地个人路径配置（API Key / 个人路径，不入库）
 .env

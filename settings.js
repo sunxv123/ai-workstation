@@ -7,6 +7,7 @@
 const fs = require('fs');
 const path = require('path');
 const bcrypt = require('bcryptjs');
+const { ensureToken } = require('./server/lib/auth');
 
 /**
  * 画布（/admin）访问鉴权中间件，浏览器 Basic Auth 弹窗登录。
@@ -54,6 +55,11 @@ module.exports = {
   uiHost: '127.0.0.1',
   // 画布鉴权（见文件头部说明）：界面可改密码且立即生效
   httpAdminMiddleware: canvasAuthMiddleware,
+  // Function 节点通过 global.get('workstationApiToken') 注入 API 请求头。
+  // Source: https://nodered.org/docs/user-guide/writing-functions#storing-data
+  functionGlobalContext: {
+    workstationApiToken: ensureToken()
+  },
   logging: {
     console: {
       level: 'info',

@@ -19,6 +19,7 @@ const todos = require('./server/todos');
 const chat = require('./server/chat');
 const projects = require('./server/projects');
 const running = require('./server/running');
+const { checkAuth, corsHeaders, isAllowedPath } = require('./server/lib/auth');
 
 // 导航栏固定应用（不随桌面重扫丢失）
 // 通过环境变量 FIXED_APPS_JSON 配置，格式：[{"name":"x","path":"C:\\...\\x.exe","icon":"icons/x.png","category":"common"}]
@@ -31,24 +32,14 @@ const FIXED_APPS = (() => {
   } catch { return []; }
 })();
 
-function sendJson(res, code, data) {
+function sendJson(req, res, code, data) {
   const body = JSON.stringify(data);
   res.writeHead(code, {
     'Content-Type': 'application/json; charset=utf-8',
-    'Access-Control-Allow-Origin': '*',
-    'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+    ...corsHeaders(req),
     'Cache-Control': 'no-store'
   });
   res.end(body);
-}
-
-function corsHeaders() {
-  return {
-    'Access-Control-Allow-Origin': '*',
-    'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type, Authorization'
-  };
 }
 
 function readBody(req) {
@@ -81,7 +72,7 @@ async function route(req, res) {
       if (!merged.some(a => a.name === f.name)) merged.push(f);
     }
     const habits = apps.habitsSummary();
-    return sendJson(res, 200, { apps: merged, habits });
+    return sendJson(req, res, 200, { apps: merged, habits });
   }
   if (p === '/api/workflows' && method === 'GET') {
     try {
@@ -98,8 +89,8 @@ async function route(req, res) {
           injectId
         };
       });
-      return sendJson(res, 200, { workflows: list });
-    } catch (e) { return sendJson(res, 500, { error: String(e) }); }
+      return sendJson(req, res, 200, { workflows: list });
+    } catch (e) { return sendJson(req, res, 500, { error: String(e) }); }
   }
   if (p.startsWith('/api/workflows/') && method === 'POST' && p.endsWith('/run')) {
     // 触发工作流：POST /api/workflows/:tabId/run → 找该 tab 下第一个 inject 节点并触发
@@ -109,7 +100,7 @@ async function route(req, res) {
     try {
       const flows = JSON.parse(fs.readFileSync(path.join(__dirname, 'flows.json'), 'utf8'));
       const inject = flows.find(f => f.z === tabId && f.type === 'inject');
-      if (!inject) return sendJson(res, 404, { error: '该工作流无触发节点' });
+      if (!inject) return sendJson(req, res, 404, { error: '该工作流无触发节点' });
       const name = String(body.name || '').trim();
       const triggerBody = name ? { __user_inject_props__: [{ p: 'name', v: name, vt: 'str' }] } : {};
       const nr = await fetch('http://localhost:1880/admin/inject/' + inject.id, {
@@ -117,43 +108,43 @@ async function route(req, res) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(triggerBody)
       });
-      if (!nr.ok) return sendJson(res, 502, { error: 'Node-RED 触发失败 status ' + nr.status });
-      return sendJson(res, 200, { ok: true, tabId });
-    } catch (e) { return sendJson(res, 500, { error: String(e) }); }
+      if (!nr.ok) return sendJson(req, res, 502, { error: 'Node-RED 触发失败 status ' + nr.status });
+      return sendJson(req, res, 200, { ok: true, tabId });
+    } catch (e) { return sendJson(req, res, 500, { error: String(e) }); }
   }
 
   /* ---- 新建项目 ---- */
   if (p === '/api/project/next' && method === 'GET') {
     try {
-      return sendJson(res, 200, { number: projects.nextNumber(), template: projects.templateDirs() });
-    } catch (e) { return sendJson(res, 500, { error: String(e) }); }
+      return sendJson(req, res, 200, { number: projects.nextNumber(), template: projects.templateDirs() });
+    } catch (e) { return sendJson(req, res, 500, { error: String(e) }); }
   }
   if (p === '/api/project/new' && method === 'POST') {
     const body = await readBody(req);
     const r = projects.createProject(body.name);
-    return sendJson(res, r.error ? 400 : 200, r);
+    return sendJson(req, res, r.error ? 400 : 200, r);
   }
   if (p === '/api/launch' && method === 'POST') {
     const body = await readBody(req);
     const name = body.name;
-    if (!name) return sendJson(res, 400, { error: 'missing name' });
+    if (!name) return sendJson(req, res, 400, { error: 'missing name' });
     const list = apps.readJson(apps.APPS_FILE, []);
     let app = list.find(a => a.name === name) || FIXED_APPS.find(a => a.name === name);
-    if (!app) return sendJson(res, 404, { error: 'app not found: ' + name });
+    if (!app) return sendJson(req, res, 404, { error: 'app not found: ' + name });
     try {
       const r = await apps.launchApp(app);
       apps.recordHabit(name);
-      return sendJson(res, 200, { ok: true, name, already: !!r.already });
+      return sendJson(req, res, 200, { ok: true, name, already: !!r.already });
     } catch (e) {
-      return sendJson(res, 500, { ok: false, error: String(e) });
+      return sendJson(req, res, 500, { ok: false, error: String(e) });
     }
   }
   if (p === '/api/scan' && method === 'POST') {
-    try { await apps.scanDesktop(); return sendJson(res, 200, { ok: true }); }
-    catch (e) { return sendJson(res, 500, { error: String(e) }); }
+    try { await apps.scanDesktop(); return sendJson(req, res, 200, { ok: true }); }
+    catch (e) { return sendJson(req, res, 500, { error: String(e) }); }
   }
   if (p === '/api/habits' && method === 'GET') {
-    return sendJson(res, 200, { habits: apps.habitsSummary() });
+    return sendJson(req, res, 200, { habits: apps.habitsSummary() });
   }
 
   /* ---- 正在运行的应用 ---- */
@@ -161,40 +152,40 @@ async function route(req, res) {
     try {
       const list = apps.readJson(apps.APPS_FILE, []);
       const known = [...list, ...FIXED_APPS];
-      return sendJson(res, 200, { running: await running.listRunning(known) });
-    } catch (e) { return sendJson(res, 500, { error: String(e) }); }
+      return sendJson(req, res, 200, { running: await running.listRunning(known) });
+    } catch (e) { return sendJson(req, res, 500, { error: String(e) }); }
   }
   if (p === '/api/running/activate' && method === 'POST') {
     const body = await readBody(req);
-    try { return sendJson(res, 200, await running.activate(body.pid, body.hwnd)); }
-    catch (e) { return sendJson(res, 500, { error: String(e) }); }
+    try { return sendJson(req, res, 200, await running.activate(body.pid, body.hwnd)); }
+    catch (e) { return sendJson(req, res, 500, { error: String(e) }); }
   }
   if (p === '/api/stock' && method === 'GET') {
-    try { const data = await stock.fetchQuotes(); return sendJson(res, 200, data); }
-    catch (e) { return sendJson(res, 500, { error: String(e) }); }
+    try { const data = await stock.fetchQuotes(); return sendJson(req, res, 200, data); }
+    catch (e) { return sendJson(req, res, 500, { error: String(e) }); }
   }
   if (p === '/api/news' && method === 'GET') {
-    try { const items = await news.fetchNews(); return sendJson(res, 200, { items }); }
-    catch (e) { return sendJson(res, 500, { error: String(e) }); }
+    try { const items = await news.fetchNews(); return sendJson(req, res, 200, { items }); }
+    catch (e) { return sendJson(req, res, 500, { error: String(e) }); }
   }
   if (p === '/api/knowledge' && method === 'GET') {
-    try { const k = learning.getLearnings(); return sendJson(res, 200, k); }
-    catch (e) { return sendJson(res, 500, { error: String(e) }); }
+    try { const k = learning.getLearnings(); return sendJson(req, res, 200, k); }
+    catch (e) { return sendJson(req, res, 500, { error: String(e) }); }
   }
   if (p === '/api/suggestions' && method === 'GET') {
-    try { const s = learning.generateSuggestions(); return sendJson(res, 200, { suggestions: s }); }
-    catch (e) { return sendJson(res, 500, { error: String(e) }); }
+    try { const s = learning.generateSuggestions(); return sendJson(req, res, 200, { suggestions: s }); }
+    catch (e) { return sendJson(req, res, 500, { error: String(e) }); }
   }
   if (p.startsWith('/api/suggestions/') && method === 'POST' && p.endsWith('/approve')) {
     const id = p.split('/')[3];
     const r = await learning.approveSuggestion(id);
-    return sendJson(res, r.error ? 404 : 200, r);
+    return sendJson(req, res, r.error ? 404 : 200, r);
   }
   if (p === '/api/watchlist' && method === 'POST') {
     const body = await readBody(req);
-    if (!Array.isArray(body.codes)) return sendJson(res, 400, { error: 'codes array required' });
+    if (!Array.isArray(body.codes)) return sendJson(req, res, 400, { error: 'codes array required' });
     fs.writeFileSync(path.join(__dirname, 'data', 'stock-watchlist.json'), JSON.stringify(body.codes, null, 2), 'utf8');
-    return sendJson(res, 200, { ok: true });
+    return sendJson(req, res, 200, { ok: true });
   }
 
   /* ---- 应用真实图标 ---- */
@@ -213,42 +204,44 @@ async function route(req, res) {
   }
 
   if (p === '/api/drives' && method === 'GET') {
-    try { const drives = await files.getDrives(); return sendJson(res, 200, { drives }); }
-    catch (e) { return sendJson(res, 500, { error: String(e) }); }
+    try { const drives = await files.getDrives(); return sendJson(req, res, 200, { drives }); }
+    catch (e) { return sendJson(req, res, 500, { error: String(e) }); }
   }
   if (p === '/api/recent-dirs' && method === 'GET') {
-    try { return sendJson(res, 200, { dirs: await files.getRecentDirs() }); }
-    catch (e) { return sendJson(res, 500, { error: String(e) }); }
+    try { return sendJson(req, res, 200, { dirs: await files.getRecentDirs() }); }
+    catch (e) { return sendJson(req, res, 500, { error: String(e) }); }
   }
   if (p === '/api/drives/list' && method === 'GET') {
     const u2 = new URL(req.url, 'http://x');
     const p2 = u2.searchParams.get('p');
-    try { return sendJson(res, 200, { entries: await files.listDir(p2 || '') }); }
-    catch (e) { return sendJson(res, 500, { error: String(e) }); }
+    if (!isAllowedPath(p2)) return sendJson(req, res, 403, { error: 'path not allowed' });
+    try { return sendJson(req, res, 200, { entries: await files.listDir(p2 || '') }); }
+    catch (e) { return sendJson(req, res, 500, { error: String(e) }); }
   }
 
   /* ---- 文件搜索 ---- */
   if (p === '/api/search' && method === 'GET') {
     const u2 = new URL(req.url, 'http://x');
     const q = u2.searchParams.get('q');
-    try { const r = await files.searchAll(q); return sendJson(res, 200, { results: r }); }
-    catch (e) { return sendJson(res, 500, { error: String(e) }); }
+    try { const r = await files.searchAll(q); return sendJson(req, res, 200, { results: r }); }
+    catch (e) { return sendJson(req, res, 500, { error: String(e) }); }
   }
   if (p === '/api/open' && method === 'POST') {
     const body = await readBody(req);
-    if (!body.path) return sendJson(res, 400, { error: 'missing path' });
-    try { return sendJson(res, 200, await files.openPath(body.path)); }
-    catch (e) { return sendJson(res, 500, { error: String(e) }); }
+    if (!body.path) return sendJson(req, res, 400, { error: 'missing path' });
+    if (!isAllowedPath(body.path)) return sendJson(req, res, 403, { error: 'path not allowed' });
+    try { return sendJson(req, res, 200, await files.openPath(body.path)); }
+    catch (e) { return sendJson(req, res, 500, { error: String(e) }); }
   }
 
   /* ---- 待办 ---- */
   if (p === '/api/todos' && method === 'GET') {
-    return sendJson(res, 200, { todos: todos.listTodos() });
+    return sendJson(req, res, 200, { todos: todos.listTodos() });
   }
   if (p === '/api/todos' && method === 'POST') {
     const body = await readBody(req);
     const text = String(body.text || '').trim();
-    if (!text) return sendJson(res, 400, { error: 'text required' });
+    if (!text) return sendJson(req, res, 400, { error: 'text required' });
     const item = todos.addTodo(text, {
       source: body.source,
       priority: body.priority,
@@ -257,54 +250,54 @@ async function route(req, res) {
       repeatConfig: body.repeatConfig,
       nextDue: body.nextDue
     });
-    return sendJson(res, 200, { ok: true, item });
+    return sendJson(req, res, 200, { ok: true, item });
   }
   if (p === '/api/todos/generate' && method === 'POST') {
     try {
       const s = learning.generateSuggestions();
       const added = todos.generateFromSuggestions(s);
-      return sendJson(res, 200, { ok: true, added });
-    } catch (e) { return sendJson(res, 500, { error: String(e) }); }
+      return sendJson(req, res, 200, { ok: true, added });
+    } catch (e) { return sendJson(req, res, 500, { error: String(e) }); }
   }
   if (p.startsWith('/api/todos/') && method === 'POST' && p.endsWith('/toggle')) {
     const id = p.split('/')[3];
     const t = todos.toggleTodo(id);
-    return t ? sendJson(res, 200, { ok: true, todo: t }) : sendJson(res, 404, { error: 'not found' });
+    return t ? sendJson(req, res, 200, { ok: true, todo: t }) : sendJson(req, res, 404, { error: 'not found' });
   }
   if (p.startsWith('/api/todos/') && method === 'DELETE') {
     const id = p.split('/')[3];
     const ok = todos.deleteTodo(id);
-    return sendJson(res, ok ? 200 : 404, { ok });
+    return sendJson(req, res, ok ? 200 : 404, { ok });
   }
 
   /* ---- AI 对话（多供应商） ---- */
   if (p === '/api/chat' && method === 'POST') {
     const body = await readBody(req);
     const messages = Array.isArray(body.messages) ? body.messages : [];
-    if (!messages.length) return sendJson(res, 400, { error: 'messages required' });
+    if (!messages.length) return sendJson(req, res, 400, { error: 'messages required' });
     try {
       // 保存用户消息 + 调 API + 存 assistant 回复
       const lastUser = [...messages].reverse().find(m => m.role === 'user');
       if (lastUser) chat.pushHistory({ role: 'user', content: lastUser.content });
       const text = await chat.chat(messages, { providerId: body.providerId, model: body.model });
       chat.pushHistory({ role: 'assistant', content: text });
-      return sendJson(res, 200, { ok: true, reply: text });
+      return sendJson(req, res, 200, { ok: true, reply: text });
     } catch (e) {
-      if (e.needsKey) return sendJson(res, 400, { error: e.message, needsKey: true, providerId: e.providerId });
-      return sendJson(res, 502, { error: e.message });
+      if (e.needsKey) return sendJson(req, res, 400, { error: e.message, needsKey: true, providerId: e.providerId });
+      return sendJson(req, res, 502, { error: e.message });
     }
   }
   if (p === '/api/chat/models' && method === 'POST') {
     const body = await readBody(req);
     const providerId = String(body.providerId || '').trim();
-    if (!providerId) return sendJson(res, 400, { error: 'providerId required' });
+    if (!providerId) return sendJson(req, res, 400, { error: 'providerId required' });
     const r = await chat.listModels(providerId);
-    if (!r.ok) return sendJson(res, 400, { error: r.error, providerId });
-    return sendJson(res, 200, { ok: true, providerId, models: r.models });
+    if (!r.ok) return sendJson(req, res, 400, { error: r.error, providerId });
+    return sendJson(req, res, 200, { ok: true, providerId, models: r.models });
   }
   if (p === '/api/chat/config' && method === 'GET') {
     const cfg = chat.loadConfig();
-    return sendJson(res, 200, {
+    return sendJson(req, res, 200, {
       configured: !!chat.getActiveKey(),
       providers: chat.getProviders(),
       currentProvider: cfg.currentProvider,
@@ -312,7 +305,7 @@ async function route(req, res) {
     });
   }
   if (p === '/api/chat/history' && method === 'GET') {
-    return sendJson(res, 200, { history: chat.getHistory(50) });
+    return sendJson(req, res, 200, { history: chat.getHistory(50) });
   }
   if (p === '/api/chat/config' && method === 'POST') {
     const body = await readBody(req);
@@ -322,9 +315,9 @@ async function route(req, res) {
     if (body.providerId && Array.isArray(body.models)) updated[`providers.${body.providerId}.models`] = body.models;
     if (body.currentProvider) updated.currentProvider = String(body.currentProvider).trim();
     if (body.currentModel) updated.currentModel = String(body.currentModel).trim();
-    if (!Object.keys(updated).length) return sendJson(res, 400, { error: 'no fields to save' });
+    if (!Object.keys(updated).length) return sendJson(req, res, 400, { error: 'no fields to save' });
     chat.saveConfig(updated);
-    return sendJson(res, 200, { ok: true });
+    return sendJson(req, res, 200, { ok: true });
   }
 
   /* ---- 画布密码（Node-RED /admin 访问控制，界面可改、立即生效） ---- */
@@ -332,9 +325,9 @@ async function route(req, res) {
   if (p === '/api/canvas-auth' && method === 'GET') {
     // 返回状态（绝不含密码哈希）。source: file=界面设置 / env=.env 环境变量 / none=未开启
     const c = readCanvasAuth();
-    if (c) return sendJson(res, 200, { enabled: true, username: c.username, source: 'file' });
-    if (process.env.NR_ADMIN_PASS) return sendJson(res, 200, { enabled: true, username: process.env.NR_ADMIN_USER || 'admin', source: 'env' });
-    return sendJson(res, 200, { enabled: false, source: 'none' });
+    if (c) return sendJson(req, res, 200, { enabled: true, username: c.username, source: 'file' });
+    if (process.env.NR_ADMIN_PASS) return sendJson(req, res, 200, { enabled: true, username: process.env.NR_ADMIN_USER || 'admin', source: 'env' });
+    return sendJson(req, res, 200, { enabled: false, source: 'none' });
   }
   if (p === '/api/canvas-auth' && method === 'POST') {
     const body = await readBody(req);
@@ -345,13 +338,13 @@ async function route(req, res) {
       // 密码留空 = 取消密码（删除凭证文件）；若 .env 仍有 NR_ADMIN_PASS 则回退生效
       try { fs.unlinkSync(file); } catch { /* 不存在属正常 */ }
       const envFallback = !!process.env.NR_ADMIN_PASS;
-      return sendJson(res, 200, { ok: true, enabled: envFallback, source: envFallback ? 'env' : 'none' });
+      return sendJson(req, res, 200, { ok: true, enabled: envFallback, source: envFallback ? 'env' : 'none' });
     }
-    if (password.length < 6) return sendJson(res, 400, { error: '密码至少 6 位' });
+    if (password.length < 6) return sendJson(req, res, 400, { error: '密码至少 6 位' });
     const hash = require('bcryptjs').hashSync(password, 8);
     fs.mkdirSync(path.dirname(file), { recursive: true });
     fs.writeFileSync(file, JSON.stringify({ username, passwordHash: hash }, null, 2));
-    return sendJson(res, 200, { ok: true, enabled: true, username, source: 'file' });
+    return sendJson(req, res, 200, { ok: true, enabled: true, username, source: 'file' });
   }
 
   /* ---- 关闭工作台 ---- */
@@ -359,7 +352,7 @@ async function route(req, res) {
     // 结束工作台全部 node 进程：start-all.js / Node-RED(red.js) / api-server.js
     // 先回包给浏览器，再用 PowerShell 按命令行匹配结束 start-all 与 Node-RED，
     // 排除自身（防止 PowerShell 杀掉调用者自身），最后在回调中退出自身
-    sendJson(res, 200, { ok: true });
+    sendJson(req, res, 200, { ok: true });
     const ps = [
       'Get-CimInstance Win32_Process -Filter "Name=\'node.exe\'" |',
       'Where-Object { $_.ProcessId -ne ' + process.pid + ' -and $_.CommandLine -match \'start-all\\.js|red\\.js|api-server\\.js\' } |',
@@ -374,18 +367,32 @@ async function route(req, res) {
     return;
   }
 
-  sendJson(res, 404, { error: 'not found: ' + p });
+  sendJson(req, res, 404, { error: 'not found: ' + p });
 }
 
-http.createServer((req, res) => {
-  // CORS 预检
-  if (req.method === 'OPTIONS') {
-    res.writeHead(204, corsHeaders());
-    return res.end();
-  }
-  route(req, res).catch(e => {
-    if (!res.headersSent) sendJson(res, 500, { error: String(e) });
+function createApiServer() {
+  return http.createServer((req, res) => {
+    // CORS 预检
+    if (req.method === 'OPTIONS') {
+      res.writeHead(204, corsHeaders(req));
+      return res.end();
+    }
+    if (!checkAuth(req, res)) return;
+    route(req, res).catch(e => {
+      if (!res.headersSent) sendJson(req, res, 500, { error: String(e) });
+    });
   });
-}).listen(PORT, '127.0.0.1', () => {
-  console.log('=== API 服务已启动 (端口 ' + PORT + ', 仅本机监听) ===');
-});
+}
+
+function startApiServer(port = PORT) {
+  const server = createApiServer();
+  server.listen(port, '127.0.0.1', () => {
+    const address = server.address();
+    console.log('=== API 服务已启动 (端口 ' + address.port + ', 仅本机监听) ===');
+  });
+  return server;
+}
+
+if (require.main === module) startApiServer();
+
+module.exports = { createApiServer, startApiServer };
