@@ -117,6 +117,61 @@ describe('channel route authentication', () => {
     assert.deepStrictEqual(JSON.parse(response.body), { items: [{ id: 'inb-test', status: 'pending' }] });
   });
 
+  test('returns only presence flags for saved Feishu secrets', async () => {
+    saveFeishuConfig({
+      appId: 'cli_test',
+      appSecret: 'raw-app-secret',
+      verificationToken: 'raw-verify-token',
+      encryptKey: 'raw-encrypt-key',
+      mode: 'webhook',
+      enabled: true,
+      autoReply: false
+    });
+    const response = makeResponse();
+
+    await channelRoutes.handle(
+      {
+        url: '/api/channels/feishu/config',
+        method: 'GET',
+        headers: { 'x-api-token': API_TOKEN }
+      },
+      response,
+      sendJson,
+      readBody
+    );
+
+    const body = JSON.parse(response.body);
+    assert.deepStrictEqual(body, {
+      appId: 'cli_test',
+      mode: 'webhook',
+      enabled: true,
+      autoReply: false,
+      hasAppSecret: true,
+      hasVerifyToken: true,
+      hasEncryptKey: true
+    });
+    assert.doesNotMatch(response.body, /raw-(?:app-secret|verify-token|encrypt-key)/);
+  });
+
+  test('does not echo Feishu secrets after saving them', async () => {
+    const response = makeResponse();
+
+    await channelRoutes.handle(
+      {
+        url: '/api/channels/feishu/config',
+        method: 'POST',
+        headers: { 'x-api-token': API_TOKEN },
+        body: { appSecret: 'raw-app-secret', verificationToken: 'raw-verify-token', encryptKey: 'raw-encrypt-key' }
+      },
+      response,
+      sendJson,
+      readBody
+    );
+
+    assert.deepStrictEqual(JSON.parse(response.body), { ok: true });
+    assert.doesNotMatch(response.body, /raw-(?:app-secret|verify-token|encrypt-key)/);
+  });
+
   test('lets the Feishu webhook reach its own verification with an invalid API token', async () => {
     const response = makeResponse();
     const handled = await channelRoutes.handle(
