@@ -36,9 +36,7 @@ function matchKnown(knownApps, processName) {
   return null;
 }
 
-/** 枚举有真实窗口的进程；每个进程取面积最大的主窗口；已知应用排前，最多 50 个 */
-function listRunning(knownApps) {
-  const script = `
+const LIST_RUNNING_SCRIPT = `
     Add-Type @"
 using System;
 using System.Text;
@@ -80,57 +78,111 @@ public class RunEnum {
     }
     [RunEnum]::EnumWindows($cb, [IntPtr]::Zero) | Out-Null
     $out | ConvertTo-Json -Compress -Depth 3
-  `;
-  return runPS(script).then(out => {
-    let wins;
-    try { wins = JSON.parse(out); } catch { wins = []; }
-    if (!Array.isArray(wins)) wins = wins ? [wins] : [];
+`;
 
-    // 每个进程只保留"面积最大"的主窗口（面积能真实反映主窗口；
-    // 标题在最小化到托盘时可能读空，不能用来选主窗口）
-    const byProc = new Map();
-    for (const w of wins) {
-      const key = w.pid;
-      if (!byProc.has(key)) byProc.set(key, []);
-      byProc.get(key).push(w);
-    }
-    const result = [];
-    for (const [pid, ws] of byProc) {
-      const first = ws[0];
-      const app = matchKnown(knownApps, first.name);
-      const best = ws.reduce((a, b) => (b.area > a.area ? b : a), ws[0]);
-      // 同进程有任一窗口挂起 → 整个进程标记挂起（微信主窗假死时 hwnd 挂起）
-      const hung = ws.some(w => w.hung === 1);
-      result.push({ pid, name: first.name, title: best.title, hwnd: best.hwnd, hung, app: app ? app.name : null });
-    }
+const WINACT = path.join(__dirname, 'winact.exe');
+const fs = require('fs');
 
-    // 去重同名进程（微信多实例只留一个）+ 已知应用排前 + 挂起进程排最后 + 上限 50
-    const seen = new Set();
-    const final = [];
-    const sortKey = (r) => r.app ? 'app:' + r.app : 'proc:' + String(r.name).toLowerCase();
-    const sorted = result.sort((a, b) => {
-      if (!!a.hung !== !!b.hung) return (a.hung ? 1 : 0) - (b.hung ? 1 : 0); // 挂起的沉底
-      return (a.app ? 0 : 1) - (b.app ? 0 : 1);
-    });
-    for (const r of sorted) {
-      const key = sortKey(r);
-      if (seen.has(key)) continue;
-      seen.add(key);
-      final.push(r);
-      if (final.length >= 50) break;
-    }
-    // hwnd 需要给前端，点击切换时回传精确定位窗口（area 仅供排序，不返回）
-    return final.map(({ area, ...rest }) => rest);
+function parseWindows(output) {
+  const text = String(output || '').replace(/^\uFEFF/, '').trim();
+  const windows = text ? JSON.parse(text) : [];
+  return Array.isArray(windows) ? windows : [windows];
+}
+
+function listWithWinact() {
+  if (!fs.existsSync(WINACT)) return Promise.reject(new Error('winact.exe not found'));
+  return new Promise((resolve, reject) => {
+    execFile(WINACT, ['--list'], { encoding: 'utf8', maxBuffer: 8 * 1024 * 1024, windowsHide: true },
+      (error, stdout) => {
+        if (error) return reject(error);
+        try { resolve(parseWindows(stdout)); }
+        catch (parseError) { reject(parseError); }
+      });
   });
 }
+
+function listWithPowerShell() {
+  return runPS(LIST_RUNNING_SCRIPT).then(parseWindows);
+}
+
+function formatRunningWindows(windows, knownApps) {
+  // 每个进程只保留"面积最大"的主窗口（面积能真实反映主窗口；
+  // 标题在最小化到托盘时可能读空，不能用来选主窗口）
+  const byProc = new Map();
+  for (const window of windows) {
+    const key = window.pid;
+    if (!byProc.has(key)) byProc.set(key, []);
+    byProc.get(key).push(window);
+  }
+  const result = [];
+  for (const [pid, processWindows] of byProc) {
+    const first = processWindows[0];
+    const app = matchKnown(knownApps, first.name);
+    const best = processWindows.reduce((a, b) => (b.area > a.area ? b : a), first);
+    const hung = processWindows.some(window => window.hung === 1 || window.hung === true);
+    result.push({ pid, name: first.name, title: best.title, hwnd: best.hwnd, hung, app: app ? app.name : null });
+  }
+
+  // 去重同名进程（微信多实例只留一个）+ 已知应用排前 + 挂起进程排最后 + 上限 50
+  const seen = new Set();
+  const final = [];
+  const sortKey = (record) => record.app ? 'app:' + record.app : 'proc:' + String(record.name).toLowerCase();
+  const sorted = result.sort((a, b) => {
+    if (!!a.hung !== !!b.hung) return (a.hung ? 1 : 0) - (b.hung ? 1 : 0);
+    return (a.app ? 0 : 1) - (b.app ? 0 : 1);
+  });
+  for (const record of sorted) {
+    const key = sortKey(record);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    final.push(record);
+    if (final.length >= 50) break;
+  }
+  return final;
+}
+
+function createRunningService(dependencies = {}) {
+  const now = dependencies.now || Date.now;
+  const ttlMs = dependencies.ttlMs === undefined ? 2000 : dependencies.ttlMs;
+  const listNative = dependencies.listNative || listWithWinact;
+  const listFallback = dependencies.listFallback || listWithPowerShell;
+  let cachedWindows = null;
+  let cachedAt = 0;
+  let inFlight = null;
+
+  async function discover() {
+    try { return await listNative(); }
+    catch { return listFallback(); }
+  }
+
+  async function listRunning(knownApps) {
+    const currentTime = now();
+    if (cachedWindows !== null && currentTime - cachedAt < ttlMs) {
+      return formatRunningWindows(cachedWindows, knownApps);
+    }
+    if (!inFlight) {
+      inFlight = discover()
+        .then((windows) => {
+          if (!Array.isArray(windows)) throw new Error('window discovery must return an array');
+          cachedWindows = windows;
+          cachedAt = now();
+          return windows;
+        })
+        .finally(() => { inFlight = null; });
+    }
+    return formatRunningWindows(await inFlight, knownApps);
+  }
+
+  return { listRunning };
+}
+
+const runningService = createRunningService();
+const listRunning = runningService.listRunning;
 
 /** 激活窗口：优先用原生 winact.exe（毫秒级，ShowWindowAsync 异步恢复避免卡死）。
  *  hwnd 存在 → winact.exe 直接恢复+置前。
  *  无 hwnd → 回退 PowerShell 按 pid 找主窗口。
  */
-const WINACT = path.join(__dirname, 'winact.exe');
-const fs = require('fs');
-
 const ACTIVATE_SCRIPT = `
   $ErrorActionPreference = 'Stop'
   $processId = 0
@@ -212,4 +264,4 @@ function activate(pid, hwnd, execProcess) {
   });
 }
 
-module.exports = { listRunning, activate };
+module.exports = { createRunningService, listRunning, activate };

@@ -1,8 +1,29 @@
 using System;
+using System.Collections.Generic;
+using System.Diagnostics;
 using System.Runtime.InteropServices;
+using System.Text;
+using System.Text.RegularExpressions;
 
 class WinAct
 {
+    delegate bool EnumWindowsProc(IntPtr hWnd, IntPtr lParam);
+
+    [StructLayout(LayoutKind.Sequential)]
+    struct RECT
+    {
+        public int Left;
+        public int Top;
+        public int Right;
+        public int Bottom;
+    }
+
+    [DllImport("user32.dll")]
+    static extern bool EnumWindows(EnumWindowsProc callback, IntPtr lParam);
+    [DllImport("user32.dll")]
+    static extern bool GetWindowRect(IntPtr hWnd, out RECT rect);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    static extern int GetWindowText(IntPtr hWnd, StringBuilder text, int maxCount);
     [DllImport("user32.dll")]
     static extern bool IsWindow(IntPtr hWnd);
     [DllImport("user32.dll")]
@@ -24,9 +45,81 @@ class WinAct
     [DllImport("user32.dll")]
     static extern bool IsHungAppWindow(IntPtr hWnd);
 
+    static readonly Regex IgnoredTitle = new Regex(
+        @"Default IME|MSCTFIME|BaiduImeUIPMsgWindow|Baidu_IMUIMGR|Baiducn_UIProxy|GDI\+ Window|WxTrayIconMessageWindow|stateBar|inputBar|Windows 输入体验|Screen Magnifier",
+        RegexOptions.CultureInvariant);
+
+    static string JsonString(string value)
+    {
+        if (value == null) { return "null"; }
+        StringBuilder output = new StringBuilder("\"");
+        foreach (char character in value)
+        {
+            switch (character)
+            {
+                case '\"': output.Append("\\\""); break;
+                case '\\': output.Append("\\\\"); break;
+                case '\b': output.Append("\\b"); break;
+                case '\f': output.Append("\\f"); break;
+                case '\n': output.Append("\\n"); break;
+                case '\r': output.Append("\\r"); break;
+                case '\t': output.Append("\\t"); break;
+                default:
+                    if (character < 32) { output.Append("\\u" + ((int)character).ToString("x4")); }
+                    else { output.Append(character); }
+                    break;
+            }
+        }
+        return output.Append('\"').ToString();
+    }
+
+    static int ListWindows()
+    {
+        Console.OutputEncoding = new UTF8Encoding(false);
+        List<string> records = new List<string>();
+        EnumWindows(delegate(IntPtr hWnd, IntPtr lParam)
+        {
+            try
+            {
+                uint pid;
+                GetWindowThreadProcessId(hWnd, out pid);
+                if (pid == 0) { return true; }
+
+                RECT rect;
+                if (!GetWindowRect(hWnd, out rect)) { return true; }
+                long width = Math.Max(0, rect.Right - rect.Left);
+                long height = Math.Max(0, rect.Bottom - rect.Top);
+                long area = width * height;
+                if (area < 4000) { return true; }
+
+                StringBuilder titleBuffer = new StringBuilder(512);
+                GetWindowText(hWnd, titleBuffer, titleBuffer.Capacity);
+                string title = titleBuffer.ToString();
+                if (title.Length == 0 || IgnoredTitle.IsMatch(title)) { return true; }
+
+                using (Process process = Process.GetProcessById((int)pid))
+                {
+                    records.Add(
+                        "{\"pid\":" + pid +
+                        ",\"name\":" + JsonString(process.ProcessName) +
+                        ",\"title\":" + JsonString(title) +
+                        ",\"hwnd\":" + hWnd.ToInt64() +
+                        ",\"area\":" + area +
+                        ",\"hung\":" + (IsHungAppWindow(hWnd) ? "1" : "0") + "}");
+                }
+            }
+            catch { }
+            return true;
+        }, IntPtr.Zero);
+
+        Console.Write("[" + string.Join(",", records.ToArray()) + "]");
+        return 0;
+    }
+
     static int Main(string[] args)
     {
         if (args.Length == 0) { return 2; }
+        if (args[0] == "--list") { return ListWindows(); }
         long raw;
         if (!long.TryParse(args[0], out raw)) { return 3; }
         IntPtr h = new IntPtr(raw);
