@@ -10,6 +10,7 @@ process.env.WORKSTATION_API_TOKEN_FILE = path.join(TEST_DIR, '.api-token');
 fs.writeFileSync(process.env.WORKSTATION_API_TOKEN_FILE, TOKEN, 'utf8');
 
 const files = require('../files');
+const chat = require('../chat');
 const { createApiServer } = require('../../api-server');
 
 let server;
@@ -99,4 +100,27 @@ test('drive listing rejects traversal before calling the file service', async (t
 
   assert.strictEqual(response.status, 403);
   assert.deepStrictEqual(await response.json(), { error: 'path not allowed' });
+});
+
+test('chat config rejects an invalid providerId before saving configuration', async (t) => {
+  const originalSaveConfig = chat.saveConfig;
+  chat.saveConfig = () => {
+    throw new Error('chat service must not be called');
+  };
+  t.after(() => {
+    chat.saveConfig = originalSaveConfig;
+  });
+
+  const response = await fetch(`${baseUrl}/api/chat/config`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'X-API-Token': TOKEN
+    },
+    body: JSON.stringify({ providerId: '__proto__', apiKey: 'unsafe' })
+  });
+
+  const responseBody = await response.json();
+  assert.strictEqual(response.status, 400, JSON.stringify(responseBody));
+  assert.deepStrictEqual(responseBody, { error: 'invalid providerId' });
 });

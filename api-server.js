@@ -309,6 +309,9 @@ async function route(req, res) {
   }
   if (p === '/api/chat/config' && method === 'POST') {
     const body = await readBody(req);
+    if (body.providerId && !chat.isValidConfigSegment(body.providerId)) {
+      return sendJson(req, res, 400, { error: 'invalid providerId' });
+    }
     const updated = {};
     // 四种 payload：{providerId, apiKey} / {providerId, models} / {currentProvider} / {currentModel}
     if (body.providerId && body.apiKey !== undefined) updated[`providers.${body.providerId}.apiKey`] = String(body.apiKey).trim();

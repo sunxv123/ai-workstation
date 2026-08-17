@@ -13,6 +13,12 @@ const { PROVIDERS, listModels: providersListModels } = require('./providers');
 const DATA_DIR = path.join(__dirname, '..', 'data');
 const CONFIG_FILE = path.join(DATA_DIR, 'config.json');
 const HISTORY_FILE = path.join(DATA_DIR, 'chat-history.json');
+const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+
+function isValidConfigSegment(value) {
+  const segment = String(value || '');
+  return /^[a-zA-Z0-9_-]+$/.test(segment) && !FORBIDDEN_KEYS.has(segment);
+}
 
 function readJson(file, fallback) {
   try { return JSON.parse(fs.readFileSync(file, 'utf8')); }
@@ -85,9 +91,16 @@ function loadConfig() {
 
 /** 合并写配置：updates 支持点路径（如 'providers.qwen.apiKey'），保留未知字段，不覆盖其它供应商 key */
 function saveConfig(updates) {
+  const keys = Object.keys(updates || {});
+  const paths = keys.map((key) => ({ key, parts: key.split('.') }));
+  for (const { key, parts } of paths) {
+    if (parts.some((part) => !isValidConfigSegment(part))) {
+      throw new Error('invalid config key: ' + key);
+    }
+  }
+
   const cfg = readJson(CONFIG_FILE, {});
-  for (const key of Object.keys(updates || {})) {
-    const parts = key.split('.');
+  for (const { key, parts } of paths) {
     let obj = cfg;
     for (let i = 0; i < parts.length - 1; i++) {
       if (typeof obj[parts[i]] !== 'object' || obj[parts[i]] === null) obj[parts[i]] = {};
@@ -186,4 +199,4 @@ function pushHistory(msg) {
   writeJson(HISTORY_FILE, h.slice(-200));
 }
 
-module.exports = { chat, getProvider, getProviders, loadConfig, saveConfig, getActiveKey, getApiKeyFor, listModels, getHistory, pushHistory };
+module.exports = { chat, getProvider, getProviders, loadConfig, saveConfig, isValidConfigSegment, getActiveKey, getApiKeyFor, listModels, getHistory, pushHistory };
