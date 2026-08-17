@@ -139,14 +139,15 @@ async function searchAll(q) {
   return out.filter(f => { if (seen.has(f.path)) return false; seen.add(f.path); return true; }).slice(0, 60);
 }
 
-function openPath(p) {
+function openPath(p, spawnProcess) {
+  spawnProcess = spawnProcess || spawn;
   return new Promise((resolve, reject) => {
     try {
       // 裸盘符（如 C:）补尾斜杠，explorer.exe 才能识别为磁盘根
       if (/^[a-zA-Z]:$/.test(String(p).trim())) p = p.trim() + '\\';
       // explorer.exe 打开路径：若窗口已存在则复用并聚焦到最前，否则新开窗口
       // 注意：不能用 windowsHide，否则资源管理器窗口也被隐藏
-      const child = spawn('explorer.exe', [p], { detached: true, stdio: 'ignore' });
+      const child = spawnProcess('explorer.exe', [p], { detached: true, stdio: 'ignore' });
       child.on('error', reject);
       child.unref();
       setTimeout(() => resolve({ ok: true }), 200);

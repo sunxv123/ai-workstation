@@ -19,6 +19,17 @@ const DATA_DIR = process.env.WORKSTATION_DATA_DIR || path.join(ROOT_DIR, 'data')
 const CANVAS_AUTH_FILE = path.join(DATA_DIR, 'canvas-auth.json');
 const FLOWS_FILE = path.join(ROOT_DIR, 'flows.json');
 
+const SHUTDOWN_SCRIPT = `
+  $currentPid = 0
+  if (-not [int]::TryParse($env:WORKSTATION_CURRENT_PID, [ref]$currentPid) -or $currentPid -le 0) {
+    exit 2
+  }
+  Get-CimInstance Win32_Process -Filter "Name='node.exe'" |
+  Where-Object { $_.ProcessId -ne $currentPid -and $_.CommandLine -match 'start-all\\.js|red\\.js|api-server\\.js' } |
+  ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+`;
+const ENCODED_SHUTDOWN_SCRIPT = Buffer.from(SHUTDOWN_SCRIPT, 'utf16le').toString('base64');
+
 const FIXED_APPS = (() => {
   try {
     const list = JSON.parse(process.env.FIXED_APPS_JSON || '[]');
@@ -332,13 +343,22 @@ async function setCanvasAuth(req, res, context) {
 
 async function shutdown(req, res, context) {
   json(req, res, context, 200, { ok: true });
-  const command = [
-    'Get-CimInstance Win32_Process -Filter "Name=\'node.exe\'" |',
-    'Where-Object { $_.ProcessId -ne ' + process.pid + ' -and $_.CommandLine -match \'start-all\\.js|red\\.js|api-server\\.js\' } |',
-    'ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }'
-  ].join(' ');
-  execFile('powershell', ['-NoProfile', '-Command', command], { windowsHide: true }, () => process.exit(0));
+  const invocation = createShutdownInvocation(process.pid);
+  execFile(invocation.file, invocation.args, invocation.options, () => process.exit(0));
   setTimeout(() => process.exit(0), 3000);
+}
+
+function createShutdownInvocation(pid) {
+  const currentPid = Number(pid);
+  if (!Number.isSafeInteger(currentPid) || currentPid <= 0) throw new Error('invalid pid');
+  return {
+    file: 'powershell',
+    args: ['-NoProfile', '-EncodedCommand', ENCODED_SHUTDOWN_SCRIPT],
+    options: {
+      windowsHide: true,
+      env: { ...process.env, WORKSTATION_CURRENT_PID: String(currentPid) }
+    }
+  };
 }
 
 const ROUTES = [
@@ -379,4 +399,4 @@ const ROUTES = [
   { method: 'DELETE', path: '/api/todos/:id', handler: deleteTodo }
 ];
 
-module.exports = { ROUTES };
+module.exports = { ROUTES, createShutdownInvocation };

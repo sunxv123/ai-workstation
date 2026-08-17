@@ -131,15 +131,57 @@ public class RunEnum {
 const WINACT = path.join(__dirname, 'winact.exe');
 const fs = require('fs');
 
-function activate(pid, hwnd) {
-  const num = Number(pid);
-  if (!Number.isInteger(num) || num <= 0) return Promise.reject(new Error('invalid pid'));
-  const h = Number(hwnd);
+const ACTIVATE_SCRIPT = `
+  $ErrorActionPreference = 'Stop'
+  $processId = 0
+  if (-not [int]::TryParse($env:WORKSTATION_ACTIVATE_PID, [ref]$processId) -or $processId -le 0) {
+    throw 'invalid pid'
+  }
+  $proc = Get-Process -Id $processId -ErrorAction Stop
+  $h = $proc.MainWindowHandle
+  if ($h -eq [IntPtr]::Zero) { 'NOHWND'; exit }
+  Add-Type @"
+using System;
+using System.Runtime.InteropServices;
+public class ActWin32 {
+  [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr hWnd);
+  [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr hWnd);
+  [DllImport("user32.dll")] public static extern bool ShowWindowAsync(IntPtr hWnd, int nCmdShow);
+  [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd);
+  [DllImport("user32.dll")] public static extern bool IsHungAppWindow(IntPtr hWnd);
+}
+"@
+  if ([ActWin32]::IsHungAppWindow($h)) { 'HUNG'; exit }
+  if ([ActWin32]::IsIconic($h) -or -not [ActWin32]::IsWindowVisible($h)) {
+    [ActWin32]::ShowWindowAsync($h, 9) | Out-Null
+  }
+  [ActWin32]::SetForegroundWindow($h) | Out-Null
+  'OK'
+`;
 
-  if (h > 0 && fs.existsSync(WINACT)) {
+function positiveInteger(value, label) {
+  const number = Number(value);
+  if (!Number.isSafeInteger(number) || number <= 0) throw new Error('invalid ' + label);
+  return number;
+}
+
+function activate(pid, hwnd, execProcess) {
+  execProcess = execProcess || execFile;
+  let num;
+  try { num = positiveInteger(pid, 'pid'); }
+  catch (error) { return Promise.reject(error); }
+
+  const hasHwnd = hwnd !== undefined && hwnd !== null && hwnd !== '';
+  let h = 0;
+  if (hasHwnd) {
+    try { h = positiveInteger(hwnd, 'hwnd'); }
+    catch (error) { return Promise.reject(error); }
+  }
+
+  if (hasHwnd && fs.existsSync(WINACT)) {
     // 原生工具：恢复(异步) + 置前，毫秒级
     return new Promise((resolve) => {
-      execFile(WINACT, [String(h)], { windowsHide: true, timeout: 10000 }, (err) => {
+      execProcess(WINACT, [String(h)], { windowsHide: true, timeout: 10000 }, (err) => {
         if (!err) return resolve({ ok: true });
         const code = Number(err && err.code);
         // winact 返回 4 = 窗口句柄失效；返回 5 = 窗口假死
@@ -153,31 +195,13 @@ function activate(pid, hwnd) {
 
   // 回退：按 pid 找主窗口（无 hwnd 时）
   return new Promise((resolve, reject) => {
-    const script = `
-      $ErrorActionPreference = 'Stop'
-      $proc = Get-Process -Id ${num} -ErrorAction Stop
-      $h = $proc.MainWindowHandle
-      if ($h -eq [IntPtr]::Zero) { 'NOHWND'; exit }
-      Add-Type @"
-using System;
-using System.Runtime.InteropServices;
-public class ActWin32 {
-  [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr hWnd);
-  [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr hWnd);
-  [DllImport("user32.dll")] public static extern bool ShowWindowAsync(IntPtr hWnd, int nCmdShow);
-  [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd);
-  [DllImport("user32.dll")] public static extern bool IsHungAppWindow(IntPtr hWnd);
-}
-"@
-      if ([ActWin32]::IsHungAppWindow($h)) { 'HUNG'; exit }
-      if ([ActWin32]::IsIconic($h) -or -not [ActWin32]::IsWindowVisible($h)) {
-        [ActWin32]::ShowWindowAsync($h, 9) | Out-Null
-      }
-      [ActWin32]::SetForegroundWindow($h) | Out-Null
-      'OK'
-    `;
-    execFile('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', script],
-      { encoding: 'utf8', maxBuffer: 8 * 1024 * 1024, windowsHide: true },
+    execProcess('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', ACTIVATE_SCRIPT],
+      {
+        encoding: 'utf8',
+        maxBuffer: 8 * 1024 * 1024,
+        windowsHide: true,
+        env: { ...process.env, WORKSTATION_ACTIVATE_PID: String(num) }
+      },
       (err, stdout) => {
         if (err) return reject(err);
         const out = String(stdout).trim();
