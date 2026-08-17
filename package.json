@@ -5,10 +5,21 @@
   "description": "AI 智能工作台 - 电脑智能主页 + 工作流画布 + 记忆进化",
   "scripts": {
     "start": "node scripts/start-all.js",
-    "scan": "powershell -ExecutionPolicy Bypass -File server/desktop-scan.ps1"
+    "scan": "powershell -ExecutionPolicy Bypass -File server/desktop-scan.ps1",
+    "dev": "node scripts/start-all.js",
+    "test": "node --test \"server/test/*.test.js\"",
+    "lint": "eslint server api-server.js settings.js public/js scripts",
+    "lint:fix": "eslint --fix server api-server.js settings.js public/js scripts",
+    "format": "prettier --write server api-server.js settings.js public/js scripts eslint.config.js package.json .prettierrc",
+    "format:check": "prettier --check server api-server.js settings.js public/js scripts eslint.config.js package.json .prettierrc",
+    "bench": "node scripts/bench.js"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",
     "node-red": "^4.1.13"
+  },
+  "devDependencies": {
+    "eslint": "^9.39.5",
+    "prettier": "^3.9.6"
   }
 }

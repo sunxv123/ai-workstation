@@ -1,0 +1,9 @@
+node_modules/
+public/vendor/
+data/
+edge-kiosk-profile/
+server/winact.exe
+server/*.cs
+server/*.ps1
+server/*.py
+scripts/*.bat
