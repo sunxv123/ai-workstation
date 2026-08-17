@@ -7,7 +7,9 @@ const vm = require('vm');
 
 const TEST_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'workstation-node-red-auth-'));
 const TOKEN_FILE = path.join(TEST_DIR, '.api-token');
+const originalAdminPassword = process.env.NR_ADMIN_PASS;
 process.env.WORKSTATION_API_TOKEN_FILE = TOKEN_FILE;
+process.env.NR_ADMIN_PASS = 'canvas-test-password';
 
 const settings = require('../../settings');
 const flows = require('../../flows.json');
@@ -15,6 +17,8 @@ const flows = require('../../flows.json');
 after(() => {
   fs.rmSync(TEST_DIR, { recursive: true, force: true });
   delete process.env.WORKSTATION_API_TOKEN_FILE;
+  if (originalAdminPassword === undefined) delete process.env.NR_ADMIN_PASS;
+  else process.env.NR_ADMIN_PASS = originalAdminPassword;
 });
 
 test('settings exposes the generated API token through Node-RED global context', () => {
@@ -22,6 +26,49 @@ test('settings exposes the generated API token through Node-RED global context',
 
   assert.match(token, /^[a-f0-9]{48}$/);
   assert.strictEqual(fs.readFileSync(TOKEN_FILE, 'utf8'), token);
+});
+
+test('workflow admin endpoints accept the internal API token when canvas auth is enabled', () => {
+  let continued = false;
+  const response = {
+    writeHead() {
+      throw new Error('valid token must not be rejected');
+    },
+    end() {}
+  };
+
+  settings.httpAdminMiddleware(
+    {
+      url: '/inject/inject-test',
+      headers: { 'x-api-token': settings.functionGlobalContext.workstationApiToken }
+    },
+    response,
+    () => {
+      continued = true;
+    }
+  );
+
+  assert.strictEqual(continued, true);
+});
+
+test('workflow admin endpoints reject an invalid internal API token', () => {
+  const response = {
+    statusCode: null,
+    body: '',
+    writeHead(statusCode) {
+      this.statusCode = statusCode;
+    },
+    end(body) {
+      this.body = body;
+    }
+  };
+
+  settings.httpAdminMiddleware({ url: '/flows', headers: { 'x-api-token': 'wrong-token' } }, response, () => {
+    throw new Error('invalid token must not continue');
+  });
+
+  assert.strictEqual(response.statusCode, 401);
+  assert.deepStrictEqual(JSON.parse(response.body), { error: 'unauthorized' });
 });
 
 test('every API request flow supplies the global API token through msg.headers', () => {

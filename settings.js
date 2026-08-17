@@ -7,7 +7,7 @@
 const fs = require('fs');
 const path = require('path');
 const bcrypt = require('bcryptjs');
-const { ensureToken } = require('./server/lib/auth');
+const { checkAuth, ensureToken } = require('./server/lib/auth');
 
 /**
  * 画布（/admin）访问鉴权中间件，浏览器 Basic Auth 弹窗登录。
@@ -21,6 +21,14 @@ const ENV_CANVAS_HASH = process.env.NR_ADMIN_PASS ? bcrypt.hashSync(process.env.
 const CANVAS_AUTH_FILE = path.join(__dirname, 'data', 'canvas-auth.json');
 
 function canvasAuthMiddleware(req, res, next) {
+  const pathname = new URL(req.url || '/', 'http://localhost').pathname;
+  const isWorkflowAdapterRequest = /^\/(?:admin\/)?(?:inject\/|flows(?:\/|$))/.test(pathname);
+  const hasApiToken = Object.prototype.hasOwnProperty.call(req.headers || {}, 'x-api-token');
+  if (isWorkflowAdapterRequest && hasApiToken) {
+    if (checkAuth(req, res, { envFallback: '' })) return next();
+    return;
+  }
+
   let creds = null;
   try {
     const c = JSON.parse(fs.readFileSync(CANVAS_AUTH_FILE, 'utf8'));

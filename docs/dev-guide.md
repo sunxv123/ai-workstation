@@ -42,6 +42,7 @@ npm run dev
 `api-server.js` 负责 HTTP 生命周期、CORS、令牌校验和统一错误处理。
 `server/api-routes.js` 定义普通业务处理器和声明式 `ROUTES` 表。
 `server/lib/router.js` 匹配静态路径和 `:param` 动态路径。
+`server/workflows.js` 隔离 Node-RED 定义文件、触发请求和热部署细节。
 领域模块位于 `server/`，持久化统一经过 `server/lib/store.js`。
 
 主要目录：

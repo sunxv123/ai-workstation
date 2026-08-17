@@ -11,13 +11,13 @@ const projects = require('./projects');
 const running = require('./running');
 const stock = require('./stock');
 const todos = require('./todos');
+const workflows = require('./workflows');
 const { isAllowedPath } = require('./lib/auth');
 const store = require('./lib/store');
 
 const ROOT_DIR = path.join(__dirname, '..');
 const DATA_DIR = process.env.WORKSTATION_DATA_DIR || path.join(ROOT_DIR, 'data');
 const CANVAS_AUTH_FILE = path.join(DATA_DIR, 'canvas-auth.json');
-const FLOWS_FILE = path.join(ROOT_DIR, 'flows.json');
 
 const SHUTDOWN_SCRIPT = `
   $currentPid = 0
@@ -48,22 +48,6 @@ function readCanvasAuth() {
   return credentials && credentials.username && credentials.passwordHash ? credentials : null;
 }
 
-function listWorkflowRecords() {
-  const flows = store.readJson(FLOWS_FILE, []);
-  return flows
-    .filter((flow) => flow.type === 'tab')
-    .map((tab) => {
-      const nodes = flows.filter((flow) => flow.z === tab.id && flow.type !== 'tab');
-      return {
-        id: tab.id,
-        name: tab.label || '未命名工作流',
-        nodeCount: nodes.length,
-        disabled: !!tab.disabled,
-        injectId: (nodes.find((node) => node.type === 'inject') || {}).id || null
-      };
-    });
-}
-
 async function getApps(req, res, context) {
   const merged = [...apps.readJson(apps.APPS_FILE, [])];
   for (const fixed of FIXED_APPS) {
@@ -74,7 +58,7 @@ async function getApps(req, res, context) {
 
 async function getWorkflows(req, res, context) {
   try {
-    return json(req, res, context, 200, { workflows: listWorkflowRecords() });
+    return json(req, res, context, 200, { workflows: workflows.list() });
   } catch (error) {
     return json(req, res, context, 500, { error: String(error) });
   }
@@ -83,20 +67,14 @@ async function getWorkflows(req, res, context) {
 async function runWorkflow(req, res, context) {
   const body = await context.readBody(req);
   try {
-    const flows = store.readJson(FLOWS_FILE, []);
-    const inject = flows.find((flow) => flow.z === context.params.tabId && flow.type === 'inject');
-    if (!inject) return json(req, res, context, 404, { error: '该工作流无触发节点' });
     const name = String(body.name || '').trim();
-    const triggerBody = name ? { __user_inject_props__: [{ p: 'name', v: name, vt: 'str' }] } : {};
-    const response = await fetch('http://localhost:1880/admin/inject/' + inject.id, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(triggerBody)
-    });
-    if (!response.ok) return json(req, res, context, 502, { error: 'Node-RED 触发失败 status ' + response.status });
+    await workflows.trigger(context.params.tabId, name ? { name } : {});
     return json(req, res, context, 200, { ok: true, tabId: context.params.tabId });
   } catch (error) {
-    return json(req, res, context, 500, { error: String(error) });
+    if (error.code === 'WORKFLOW_NOT_FOUND' || error.code === 'WORKFLOW_NOT_TRIGGERABLE') {
+      return json(req, res, context, 404, { error: '该工作流无触发节点' });
+    }
+    return json(req, res, context, error.statusCode || 500, { error: error.message || String(error) });
   }
 }
 

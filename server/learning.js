@@ -9,12 +9,11 @@ const path = require('path');
 const apps = require('./apps');
 const knowledge = require('./knowledge');
 const store = require('./lib/store');
+const workflows = require('./workflows');
 
 const DATA_DIR = process.env.WORKSTATION_DATA_DIR || path.join(__dirname, '..', 'data');
 const MEM_DIR = path.join(DATA_DIR, 'memory');
 const SUGGEST_FILE = path.join(DATA_DIR, 'suggestions.json');
-const FLOWS_FILE = path.join(__dirname, '..', 'flows.json');
-const NODE_RED_URL = 'http://localhost:1880';
 
 /**
  * 生成优化建议：
@@ -61,10 +60,10 @@ function generateSuggestions() {
 }
 
 /**
- * 读取当前 Node-RED 流（flows.json），返回数组；失败返回 []
+ * 读取当前工作流定义；失败时由适配层返回空数组。
  */
 function readFlows() {
-  return store.readJson(FLOWS_FILE, []);
+  return workflows.getDefinition();
 }
 
 /**
@@ -120,7 +119,7 @@ function buildLaunchFlow(appName, tabId, nodeId) {
 }
 
 /**
- * 把新流追加到现有 flows.json，并通过 Node-RED admin API 热部署。
+ * 把新流追加到现有定义，并通过工作流适配层热部署。
  * 返回 { deployed: boolean, message: string }
  */
 async function deployLaunchFlow(appName) {
@@ -138,16 +137,11 @@ async function deployLaunchFlow(appName) {
 
   // 优先热部署到 Node-RED（它自己写盘，避免文件冲突）
   try {
-    const res = await fetch(NODE_RED_URL + '/admin/flows', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(flows)
-    });
-    if (res.ok) return { deployed: true, message: `已部署 一键启动 ${appName}` };
-    throw new Error('deploy status ' + res.status);
+    await workflows.deployDefinition(flows);
+    return { deployed: true, message: `已部署 一键启动 ${appName}` };
   } catch (e) {
-    // 兜底：直接写 flows.json，下次 Node-RED 启动时生效
-    store.writeJsonAtomic(FLOWS_FILE, flows);
+    // 兜底：交由适配层持久化，下次工作流引擎启动时生效。
+    workflows.saveDefinition(flows);
     return { deployed: true, message: `一键启动 ${appName} 已写入（Node-RED 重启后生效）`, warn: true };
   }
 }

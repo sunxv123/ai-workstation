@@ -19,6 +19,7 @@ const projects = require('../projects');
 const running = require('../running');
 const stock = require('../stock');
 const todos = require('../todos');
+const workflows = require('../workflows');
 
 const restores = [];
 function replace(target, name, implementation) {
@@ -48,6 +49,25 @@ replace(projects, 'templateDirs', () => []);
 replace(running, 'listRunning', async () => []);
 replace(stock, 'fetchQuotes', async () => ({ watchlist: [], quotes: [] }));
 replace(todos, 'listTodos', () => []);
+replace(workflows, 'list', () => [
+  {
+    id: 'workflow-test',
+    name: 'Test workflow',
+    nodeCount: 2,
+    disabled: false,
+    injectId: 'inject-test',
+    triggerable: true
+  }
+]);
+replace(workflows, 'trigger', async (id) => {
+  if (id === 'missing') {
+    const error = new Error('workflow not found');
+    error.code = 'WORKFLOW_NOT_FOUND';
+    error.statusCode = 404;
+    throw error;
+  }
+  return { ok: true };
+});
 
 const { createApiServer } = require('../../api-server');
 let server;
@@ -103,6 +123,41 @@ test('routes smoke endpoints across every API domain without changing status cod
     const response = await request(route);
     assert.strictEqual(response.status, expectedStatus, route);
   }
+});
+
+test('lists and triggers workflows through the abstraction', async (t) => {
+  let triggerArgs;
+  const originalTrigger = workflows.trigger;
+  workflows.trigger = async (...args) => {
+    triggerArgs = args;
+    return { ok: true };
+  };
+  t.after(() => {
+    workflows.trigger = originalTrigger;
+  });
+
+  const listed = await request('/api/workflows');
+  const triggered = await request('/api/workflows/workflow-test/run', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name: 'project-x' })
+  });
+
+  assert.deepStrictEqual(await listed.json(), {
+    workflows: [
+      {
+        id: 'workflow-test',
+        name: 'Test workflow',
+        nodeCount: 2,
+        disabled: false,
+        injectId: 'inject-test',
+        triggerable: true
+      }
+    ]
+  });
+  assert.deepStrictEqual(triggerArgs, ['workflow-test', { name: 'project-x' }]);
+  assert.strictEqual(triggered.status, 200);
+  assert.deepStrictEqual(await triggered.json(), { ok: true, tabId: 'workflow-test' });
 });
 
 test('keeps dynamic route not-found responses distinct from unmatched routes', async () => {
