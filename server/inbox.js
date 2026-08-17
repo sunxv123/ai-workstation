@@ -12,26 +12,17 @@
  *
  * 数据文件：data/inbox.json
  */
-const fs = require('fs');
 const path = require('path');
 const todos = require('./todos');
+const store = require('./lib/store');
 
 const DATA_DIR = process.env.WORKSTATION_DATA_DIR || path.join(__dirname, '..', 'data');
 const INBOX_FILE = path.join(DATA_DIR, 'inbox.json');
 const SETTINGS_FILE = path.join(DATA_DIR, 'inbox-settings.json');
 
-function readJson(file, fallback) {
-  try { return JSON.parse(fs.readFileSync(file, 'utf8')); }
-  catch { return fallback; }
-}
-function writeJson(file, data) {
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, JSON.stringify(data, null, 2), 'utf8');
-}
-
 /* ---------- 配置 ---------- */
 function loadSettings() {
-  return readJson(SETTINGS_FILE, {
+  return store.readJson(SETTINGS_FILE, {
     mode: 'confirm',          // 'confirm' | 'auto' | 'auto_all'
     confidenceThreshold: 0.85, // auto 模式下直接创建的置信度阈值
     expireHours: 72,          // pending 条目过期时间（小时）
@@ -42,15 +33,12 @@ function loadSettings() {
   });
 }
 function saveSettings(updates) {
-  const cur = readJson(SETTINGS_FILE, {});
-  const next = { ...cur, ...updates };
-  writeJson(SETTINGS_FILE, next);
-  return next;
+  return store.updateJsonSync(SETTINGS_FILE, (current) => ({ ...current, ...updates }), {});
 }
 
 /* ---------- Inbox 操作 ---------- */
 function listInbox(filter = 'pending') {
-  const items = readJson(INBOX_FILE, []);
+  const items = store.readJson(INBOX_FILE, []);
   const now = Date.now();
   const settings = loadSettings();
   const expireMs = settings.expireHours * 3600 * 1000;
@@ -63,7 +51,7 @@ function listInbox(filter = 'pending') {
       changed = true;
     }
   }
-  if (changed) writeJson(INBOX_FILE, items);
+  if (changed) store.writeJsonAtomic(INBOX_FILE, items);
 
   if (filter === 'all') return items;
   return items.filter(i => i.status === filter);
@@ -76,7 +64,6 @@ function listInbox(filter = 'pending') {
  * @returns {Object} 创建的 inbox 条目
  */
 function addInboxItem(msg, parsed) {
-  const items = readJson(INBOX_FILE, []);
   const item = {
     id: 'inb' + Date.now() + Math.random().toString(36).slice(2, 6),
     status: 'pending',
@@ -105,10 +92,12 @@ function addInboxItem(msg, parsed) {
     todoId: null,     // 审批通过后创建的待办 ID
     rejectReason: null
   };
-  items.push(item);
-  // 保留最近 500 条
-  if (items.length > 500) items.splice(0, items.length - 500);
-  writeJson(INBOX_FILE, items);
+  store.updateJsonSync(INBOX_FILE, (items) => {
+    items.push(item);
+    // 保留最近 500 条
+    if (items.length > 500) items.splice(0, items.length - 500);
+    return items;
+  }, []);
   return item;
 }
 
@@ -119,35 +108,44 @@ function addInboxItem(msg, parsed) {
  * @returns {Object} { ok, todoId } 或 { error }
  */
 function approveItem(id, overrides = {}) {
-  const items = readJson(INBOX_FILE, []);
-  const item = items.find(i => i.id === id);
-  if (!item) return { error: '条目不存在' };
-  if (item.status !== 'pending') return { error: '条目状态不允许审批（当前：' + item.status + '）' };
+  let result;
+  store.updateJsonSync(INBOX_FILE, (items) => {
+    const item = items.find(i => i.id === id);
+    if (!item) {
+      result = { error: '条目不存在' };
+      return items;
+    }
+    if (item.status !== 'pending') {
+      result = { error: '条目状态不允许审批（当前：' + item.status + '）' };
+      return items;
+    }
 
-  // 合并用户编辑
-  const p = item.parsed;
-  const title = String(overrides.title || p.title || '').trim();
-  if (!title) return { error: '任务标题不能为空' };
+    const p = item.parsed;
+    const title = String(overrides.title || p.title || '').trim();
+    if (!title) {
+      result = { error: '任务标题不能为空' };
+      return items;
+    }
 
-  const todoItem = todos.addTodo(title, {
-    source: 'channel:' + item.sourceChannel,
-    priority: overrides.priority || p.priority,
-    urgent: overrides.priority === 'high' || overrides.urgent,
-    nextDue: overrides.deadline || p.deadline || undefined
-  });
+    const todoItem = todos.addTodo(title, {
+      source: 'channel:' + item.sourceChannel,
+      priority: overrides.priority || p.priority,
+      urgent: overrides.priority === 'high' || overrides.urgent,
+      nextDue: overrides.deadline || p.deadline || undefined
+    });
 
-  item.status = 'approved';
-  item.approvedAt = new Date().toISOString();
-  item.todoId = todoItem.id;
-  // 更新解析字段（如果用户编辑了）
-  if (overrides.title) item.parsed.title = overrides.title;
-  if (overrides.description) item.parsed.description = overrides.description;
-  if (overrides.assignee) item.parsed.assignee = overrides.assignee;
-  if (overrides.deadline) item.parsed.deadline = overrides.deadline;
-  if (overrides.priority) item.parsed.priority = overrides.priority;
-
-  writeJson(INBOX_FILE, items);
-  return { ok: true, todoId: todoItem.id, todo: todoItem };
+    item.status = 'approved';
+    item.approvedAt = new Date().toISOString();
+    item.todoId = todoItem.id;
+    if (overrides.title) item.parsed.title = overrides.title;
+    if (overrides.description) item.parsed.description = overrides.description;
+    if (overrides.assignee) item.parsed.assignee = overrides.assignee;
+    if (overrides.deadline) item.parsed.deadline = overrides.deadline;
+    if (overrides.priority) item.parsed.priority = overrides.priority;
+    result = { ok: true, todoId: todoItem.id, todo: todoItem };
+    return items;
+  }, []);
+  return result;
 }
 
 /**
@@ -156,15 +154,24 @@ function approveItem(id, overrides = {}) {
  * @param {string} reason - 拒绝原因
  */
 function rejectItem(id, reason = '') {
-  const items = readJson(INBOX_FILE, []);
-  const item = items.find(i => i.id === id);
-  if (!item) return { error: '条目不存在' };
-  if (item.status !== 'pending') return { error: '条目状态不允许操作' };
+  let result;
+  store.updateJsonSync(INBOX_FILE, (items) => {
+    const item = items.find(i => i.id === id);
+    if (!item) {
+      result = { error: '条目不存在' };
+      return items;
+    }
+    if (item.status !== 'pending') {
+      result = { error: '条目状态不允许操作' };
+      return items;
+    }
 
-  item.status = 'rejected';
-  item.rejectReason = reason;
-  writeJson(INBOX_FILE, items);
-  return { ok: true };
+    item.status = 'rejected';
+    item.rejectReason = reason;
+    result = { ok: true };
+    return items;
+  }, []);
+  return result;
 }
 
 /**
@@ -183,8 +190,7 @@ function autoCreateTodo(msg, parsed) {
   });
 
   // 同时记录到 inbox（状态为 approved，可追溯）
-  const items = readJson(INBOX_FILE, []);
-  items.push({
+  const inboxItem = {
     id: 'inb' + Date.now() + Math.random().toString(36).slice(2, 6),
     status: 'approved',
     sourceChannel: msg.channel,
@@ -208,17 +214,30 @@ function autoCreateTodo(msg, parsed) {
     approvedBy: 'auto',
     todoId: todoItem.id,
     rejectReason: null
-  });
-  if (items.length > 500) items.splice(0, items.length - 500);
-  writeJson(INBOX_FILE, items);
+  };
+  store.updateJsonSync(INBOX_FILE, (items) => {
+    items.push(inboxItem);
+    if (items.length > 500) items.splice(0, items.length - 500);
+    return items;
+  }, []);
   return todoItem;
+}
+
+function deleteItem(id) {
+  let deleted = false;
+  store.updateJsonSync(INBOX_FILE, (items) => {
+    const next = items.filter(item => item.id !== id);
+    deleted = next.length !== items.length;
+    return next;
+  }, []);
+  return deleted;
 }
 
 /**
  * 获取统计信息
  */
 function getStats() {
-  const items = readJson(INBOX_FILE, []);
+  const items = store.readJson(INBOX_FILE, []);
   const pending = items.filter(i => i.status === 'pending').length;
   const approved = items.filter(i => i.status === 'approved').length;
   const rejected = items.filter(i => i.status === 'rejected').length;
@@ -228,5 +247,5 @@ function getStats() {
 
 module.exports = {
   loadSettings, saveSettings,
-  listInbox, addInboxItem, approveItem, rejectItem, autoCreateTodo, getStats
+  listInbox, addInboxItem, approveItem, rejectItem, autoCreateTodo, deleteItem, getStats
 };

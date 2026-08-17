@@ -161,10 +161,7 @@ async function handle(req, res, sendJson, readBody) {
   /* ===== 删除条目 ===== */
   if (p.startsWith('/api/inbox/') && method === 'DELETE') {
     const id = p.split('/')[3];
-    const items = require('fs').readFileSync(require('path').join(__dirname, '..', 'data', 'inbox.json'), 'utf8');
-    const list = JSON.parse(items || '[]');
-    const next = list.filter(i => i.id !== id);
-    require('fs').writeFileSync(require('path').join(__dirname, '..', 'data', 'inbox.json'), JSON.stringify(next, null, 2));
+    inbox.deleteItem(id);
     return respond( 200, { ok: true });
   }
 

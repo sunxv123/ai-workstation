@@ -1,26 +1,13 @@
 const crypto = require('crypto');
-const fs = require('fs');
 const path = require('path');
 const { BaseChannel } = require('./base');
+const store = require('../lib/store');
 
 const DATA_DIR = process.env.WORKSTATION_DATA_DIR || path.join(__dirname, '..', '..', 'data');
 const CONFIG_FILE = path.join(DATA_DIR, 'channels', 'feishu.json');
 
-function readJson(file, fallback) {
-  try {
-    return JSON.parse(fs.readFileSync(file, 'utf8'));
-  } catch {
-    return fallback;
-  }
-}
-
-function writeJson(file, data) {
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, JSON.stringify(data, null, 2), 'utf8');
-}
-
 function loadFeishuConfig() {
-  const fileConfig = readJson(CONFIG_FILE, {});
+  const fileConfig = store.readJson(CONFIG_FILE, {});
   return {
     appId: fileConfig.appId || process.env.FEISHU_APP_ID || '',
     appSecret: fileConfig.appSecret || process.env.FEISHU_APP_SECRET || '',
@@ -33,9 +20,7 @@ function loadFeishuConfig() {
 }
 
 function saveFeishuConfig(updates) {
-  const next = { ...readJson(CONFIG_FILE, {}), ...updates };
-  writeJson(CONFIG_FILE, next);
-  return next;
+  return store.updateJsonSync(CONFIG_FILE, (current) => ({ ...current, ...updates }), {});
 }
 
 function decryptEvent(encryptKey, encryptedBase64) {
