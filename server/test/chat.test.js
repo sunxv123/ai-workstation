@@ -1,36 +1,26 @@
 const { after, describe, test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
 
+const TEST_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'workstation-chat-'));
+process.env.WORKSTATION_DATA_DIR = TEST_DIR;
 const chat = require('../chat');
 
-const CONFIG_FILE = path.join(__dirname, '..', '..', 'data', 'config.json');
-const originalReadFileSync = fs.readFileSync;
-const originalWriteFileSync = fs.writeFileSync;
-const originalMkdirSync = fs.mkdirSync;
-let configJson = '{}';
+const CONFIG_FILE = path.join(TEST_DIR, 'config.json');
 
-fs.readFileSync = function readFileSync(file, ...args) {
-  if (path.resolve(file) === path.resolve(CONFIG_FILE)) return configJson;
-  return originalReadFileSync.call(this, file, ...args);
-};
-fs.writeFileSync = function writeFileSync(file, data, ...args) {
-  if (path.resolve(file) === path.resolve(CONFIG_FILE)) {
-    configJson = String(data);
-    return;
+function readPersistedConfig() {
+  try {
+    return JSON.parse(fs.readFileSync(CONFIG_FILE, 'utf8'));
+  } catch {
+    return {};
   }
-  return originalWriteFileSync.call(this, file, data, ...args);
-};
-fs.mkdirSync = function mkdirSync(dir, ...args) {
-  if (path.resolve(dir) === path.dirname(path.resolve(CONFIG_FILE))) return dir;
-  return originalMkdirSync.call(this, dir, ...args);
-};
+}
 
 after(() => {
-  fs.readFileSync = originalReadFileSync;
-  fs.writeFileSync = originalWriteFileSync;
-  fs.mkdirSync = originalMkdirSync;
+  fs.rmSync(TEST_DIR, { recursive: true, force: true });
+  delete process.env.WORKSTATION_DATA_DIR;
   delete Object.prototype.polluted;
 });
 
@@ -52,14 +42,12 @@ describe('saveConfig path validation', () => {
     }
 
     assert.strictEqual(Object.prototype.hasOwnProperty.call(Object.prototype, 'polluted'), false);
-    assert.deepStrictEqual(JSON.parse(configJson), {});
+    assert.deepStrictEqual(readPersistedConfig(), {});
   });
 
   test('continues to accept alphanumeric, underscore, and hyphen segments', () => {
-    configJson = '{}';
-
     chat.saveConfig({ 'providers.claude-1.apiKey': 'test-key' });
 
-    assert.strictEqual(JSON.parse(configJson).providers['claude-1'].apiKey, 'test-key');
+    assert.strictEqual(readPersistedConfig().providers['claude-1'].apiKey, 'test-key');
   });
 });

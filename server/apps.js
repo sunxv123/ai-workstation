@@ -5,11 +5,11 @@
  * - GET  /api/habits    返回习惯统计（供首页推荐排序）
  * - POST /api/scan      重新扫描桌面
  */
-const fs = require('fs');
 const path = require('path');
 const { execFile, spawn } = require('child_process');
+const store = require('./lib/store');
 
-const DATA_DIR = path.join(__dirname, '..', 'data');
+const DATA_DIR = process.env.WORKSTATION_DATA_DIR || path.join(__dirname, '..', 'data');
 const APPS_FILE = path.join(DATA_DIR, 'apps.json');
 const HABITS_FILE = path.join(DATA_DIR, 'habits.json');
 
@@ -32,49 +32,40 @@ function isProcessRunning(processName) {
   });
 }
 
-function readJson(file, fallback) {
-  try { return JSON.parse(fs.readFileSync(file, 'utf8')); }
-  catch { return fallback; }
-}
-function writeJson(file, data) {
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, JSON.stringify(data, null, 2), 'utf8');
-}
-
 function scanDesktop() {
   return new Promise((resolve, reject) => {
     execFile('powershell', ['-ExecutionPolicy', 'Bypass', '-File',
       path.join(__dirname, 'desktop-scan.ps1')], { encoding: 'utf8' },
       (err, stdout) => {
         if (err) return reject(err);
-        resolve(readJson(APPS_FILE, []));
+        resolve(store.readJson(APPS_FILE, []));
       });
   });
 }
 
 function recordHabit(name) {
-  const habits = readJson(HABITS_FILE, []);
-  const now = new Date();
-  const h = habits.find(x => x.name === name);
-  const ts = now.toISOString();
-  if (h) {
-    h.count += 1;
-    h.lastUsed = ts;
-    h.days = h.days || [];
-    if (!h.days.includes(now.getDay())) h.days.push(now.getDay());
-    // keep recent launches (for 时段分析), max 200
-    h.times = h.times || [];
-    h.times.push(now.getHours());
-    if (h.times.length > 200) h.times = h.times.slice(-200);
-  } else {
-    habits.push({ name, count: 1, lastUsed: ts, days: [now.getDay()], times: [now.getHours()] });
-  }
-  writeJson(HABITS_FILE, habits);
-  return habits;
+  return store.updateJsonSync(HABITS_FILE, (habits) => {
+    const now = new Date();
+    const h = habits.find(x => x.name === name);
+    const ts = now.toISOString();
+    if (h) {
+      h.count += 1;
+      h.lastUsed = ts;
+      h.days = h.days || [];
+      if (!h.days.includes(now.getDay())) h.days.push(now.getDay());
+      // keep recent launches (for 时段分析), max 200
+      h.times = h.times || [];
+      h.times.push(now.getHours());
+      if (h.times.length > 200) h.times = h.times.slice(-200);
+    } else {
+      habits.push({ name, count: 1, lastUsed: ts, days: [now.getDay()], times: [now.getHours()] });
+    }
+    return habits;
+  }, []);
 }
 
 function habitsSummary() {
-  const habits = readJson(HABITS_FILE, []);
+  const habits = store.readJson(HABITS_FILE, []);
   const hour = new Date().getHours();
   return habits
     .map(h => {
@@ -128,4 +119,15 @@ function launchApp(app) {
   });
 }
 
-module.exports = { scanDesktop, recordHabit, habitsSummary, launchApp, isProcessRunning, readJson, writeJson, APPS_FILE, HABITS_FILE, DATA_DIR };
+module.exports = {
+  scanDesktop,
+  recordHabit,
+  habitsSummary,
+  launchApp,
+  isProcessRunning,
+  readJson: store.readJson,
+  writeJson: store.writeJsonAtomic,
+  APPS_FILE,
+  HABITS_FILE,
+  DATA_DIR
+};

@@ -6,20 +6,11 @@
  * - DELETE /api/todos/:id       删除
  * - POST /api/todos/generate    从"建议"自动生成待办
  */
-const fs = require('fs');
 const path = require('path');
+const store = require('./lib/store');
 
-const DATA_DIR = path.join(__dirname, '..', 'data');
+const DATA_DIR = process.env.WORKSTATION_DATA_DIR || path.join(__dirname, '..', 'data');
 const TODOS_FILE = path.join(DATA_DIR, 'todos.json');
-
-function readJson(file, fallback) {
-  try { return JSON.parse(fs.readFileSync(file, 'utf8')); }
-  catch { return fallback; }
-}
-function writeJson(file, data) {
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, JSON.stringify(data, null, 2), 'utf8');
-}
 
 /* ---------- 日期工具 ---------- */
 /** 本地时区 → 'YYYY-MM-DD'（不能用 toISOString，那是 UTC） */
@@ -126,7 +117,7 @@ function reactivateRecurring(todos, todayStr) {
     t.nextDue = dateOnly(nextOccurrence(t.repeat, t.repeatConfig, new Date(), { includeToday: false }));
     changed = true;
   }
-  if (changed) writeJson(TODOS_FILE, todos);
+  if (changed) store.writeJsonAtomic(TODOS_FILE, todos);
   return changed;
 }
 
@@ -144,7 +135,7 @@ function sortTodos(a, b) {
 }
 
 function listTodos() {
-  const todos = readJson(TODOS_FILE, []);
+  const todos = store.readJson(TODOS_FILE, []);
   const today = dateOnly(new Date());
   const normalized = todos.map(normalizeTodo);
   reactivateRecurring(normalized, today);
@@ -155,7 +146,6 @@ function listTodos() {
 function addTodo(text, opts = {}) {
   if (typeof opts === 'string') opts = { source: opts };
   const { source, priority, urgent, repeat, repeatConfig, nextDue } = opts;
-  const todos = readJson(TODOS_FILE, []);
   const rp = ['daily', 'weekly', 'monthly', 'yearly'].includes(repeat) ? repeat : null;
   const rc = sanitizeRepeatConfig(rp, repeatConfig);
   const item = {
@@ -172,52 +162,60 @@ function addTodo(text, opts = {}) {
       ? dateOnly(nextOccurrence(rp, rc, new Date(), { includeToday: true }))
       : (validDateStr(nextDue) ? nextDue : dateOnly(new Date()))
   };
-  todos.push(item);
-  writeJson(TODOS_FILE, todos);
+  store.updateJsonSync(TODOS_FILE, (todos) => {
+    todos.push(item);
+    return todos;
+  }, []);
   return item;
 }
 
 function toggleTodo(id) {
-  const todos = readJson(TODOS_FILE, []);
-  const t = todos.find(x => x.id === id);
-  if (!t) return null;
-  t.done = !t.done;
-  if (t.done) t.doneAt = new Date().toISOString();
-  writeJson(TODOS_FILE, todos);
-  return t;
+  let toggled = null;
+  store.updateJsonSync(TODOS_FILE, (todos) => {
+    toggled = todos.find(x => x.id === id) || null;
+    if (!toggled) return todos;
+    toggled.done = !toggled.done;
+    if (toggled.done) toggled.doneAt = new Date().toISOString();
+    return todos;
+  }, []);
+  return toggled;
 }
 
 function deleteTodo(id) {
-  const todos = readJson(TODOS_FILE, []);
-  const next = todos.filter(x => x.id !== id);
-  writeJson(TODOS_FILE, next);
-  return next.length !== todos.length;
+  let deleted = false;
+  store.updateJsonSync(TODOS_FILE, (todos) => {
+    const next = todos.filter(x => x.id !== id);
+    deleted = next.length !== todos.length;
+    return next;
+  }, []);
+  return deleted;
 }
 
 /** 从 pending 建议自动生成待办（已生成过的不重复） */
 function generateFromSuggestions(suggestions) {
-  const todos = readJson(TODOS_FILE, []);
   let added = 0;
-  for (const s of (suggestions || [])) {
-    if (s.status !== 'pending') continue;
-    const exists = todos.some(t => t.text === s.action && !t.done);
-    if (exists) continue;
-    todos.push({
-      id: 't' + Date.now() + Math.random().toString(36).slice(2, 6) + added,
-      text: s.action,
-      done: false,
-      source: 'auto',
-      suggestionId: s.id,
-      createdAt: new Date().toISOString(),
-      priority: 'medium',
-      urgent: false,
-      repeat: null,
-      repeatConfig: null,
-      nextDue: dateOnly(new Date())
-    });
-    added++;
-  }
-  if (added) writeJson(TODOS_FILE, todos);
+  store.updateJsonSync(TODOS_FILE, (todos) => {
+    for (const s of (suggestions || [])) {
+      if (s.status !== 'pending') continue;
+      const exists = todos.some(t => t.text === s.action && !t.done);
+      if (exists) continue;
+      todos.push({
+        id: 't' + Date.now() + Math.random().toString(36).slice(2, 6) + added,
+        text: s.action,
+        done: false,
+        source: 'auto',
+        suggestionId: s.id,
+        createdAt: new Date().toISOString(),
+        priority: 'medium',
+        urgent: false,
+        repeat: null,
+        repeatConfig: null,
+        nextDue: dateOnly(new Date())
+      });
+      added++;
+    }
+    return todos;
+  }, []);
   return added;
 }
 

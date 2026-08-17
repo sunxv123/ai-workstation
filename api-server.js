@@ -20,6 +20,11 @@ const chat = require('./server/chat');
 const projects = require('./server/projects');
 const running = require('./server/running');
 const { checkAuth, corsHeaders, isAllowedPath } = require('./server/lib/auth');
+const store = require('./server/lib/store');
+
+const DATA_DIR = process.env.WORKSTATION_DATA_DIR || path.join(__dirname, 'data');
+const CANVAS_AUTH_FILE = path.join(DATA_DIR, 'canvas-auth.json');
+const FLOWS_FILE = path.join(__dirname, 'flows.json');
 
 // 导航栏固定应用（不随桌面重扫丢失）
 // 通过环境变量 FIXED_APPS_JSON 配置，格式：[{"name":"x","path":"C:\\...\\x.exe","icon":"icons/x.png","category":"common"}]
@@ -52,11 +57,8 @@ function readBody(req) {
 
 /** 读取界面设置的画布密码凭证（data/canvas-auth.json），无则返回 null */
 function readCanvasAuth() {
-  try {
-    const c = JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'canvas-auth.json'), 'utf8'));
-    if (c && c.username && c.passwordHash) return c;
-  } catch { /* 文件不存在或损坏 */ }
-  return null;
+  const credentials = store.readJson(CANVAS_AUTH_FILE, null);
+  return credentials && credentials.username && credentials.passwordHash ? credentials : null;
 }
 
 async function route(req, res) {
@@ -76,7 +78,7 @@ async function route(req, res) {
   }
   if (p === '/api/workflows' && method === 'GET') {
     try {
-      const flows = JSON.parse(fs.readFileSync(path.join(__dirname, 'flows.json'), 'utf8'));
+      const flows = store.readJson(FLOWS_FILE, []);
       const tabs = flows.filter(f => f.type === 'tab');
       const list = tabs.map(tab => {
         const nodes = flows.filter(f => f.z === tab.id && f.type !== 'tab');
@@ -98,7 +100,7 @@ async function route(req, res) {
     const tabId = p.split('/')[3];
     const body = await readBody(req);
     try {
-      const flows = JSON.parse(fs.readFileSync(path.join(__dirname, 'flows.json'), 'utf8'));
+      const flows = store.readJson(FLOWS_FILE, []);
       const inject = flows.find(f => f.z === tabId && f.type === 'inject');
       if (!inject) return sendJson(req, res, 404, { error: '该工作流无触发节点' });
       const name = String(body.name || '').trim();
@@ -184,7 +186,7 @@ async function route(req, res) {
   if (p === '/api/watchlist' && method === 'POST') {
     const body = await readBody(req);
     if (!Array.isArray(body.codes)) return sendJson(req, res, 400, { error: 'codes array required' });
-    fs.writeFileSync(path.join(__dirname, 'data', 'stock-watchlist.json'), JSON.stringify(body.codes, null, 2), 'utf8');
+    store.writeJsonAtomic(path.join(DATA_DIR, 'stock-watchlist.json'), body.codes);
     return sendJson(req, res, 200, { ok: true });
   }
 
@@ -194,7 +196,7 @@ async function route(req, res) {
     let safe;
     try { safe = decodeURIComponent(path.basename(p)); } catch { safe = path.basename(p); }
     safe = path.basename(safe); // 再防一次路径穿越
-    const iconFile = path.join(__dirname, 'data', 'icons', safe);
+    const iconFile = path.join(DATA_DIR, 'icons', safe);
     if (fs.existsSync(iconFile)) {
       res.writeHead(200, { 'Content-Type': 'image/png', 'Cache-Control': 'public, max-age=86400' });
       fs.createReadStream(iconFile).pipe(res);
@@ -336,7 +338,7 @@ async function route(req, res) {
     const body = await readBody(req);
     const password = String(body.password || '');
     const username = String(body.username || '').trim() || 'admin';
-    const file = path.join(__dirname, 'data', 'canvas-auth.json');
+    const file = CANVAS_AUTH_FILE;
     if (!password) {
       // 密码留空 = 取消密码（删除凭证文件）；若 .env 仍有 NR_ADMIN_PASS 则回退生效
       try { fs.unlinkSync(file); } catch { /* 不存在属正常 */ }
@@ -345,8 +347,7 @@ async function route(req, res) {
     }
     if (password.length < 6) return sendJson(req, res, 400, { error: '密码至少 6 位' });
     const hash = require('bcryptjs').hashSync(password, 8);
-    fs.mkdirSync(path.dirname(file), { recursive: true });
-    fs.writeFileSync(file, JSON.stringify({ username, passwordHash: hash }, null, 2));
+    store.writeJsonAtomic(file, { username, passwordHash: hash });
     return sendJson(req, res, 200, { ok: true, enabled: true, username, source: 'file' });
   }
 

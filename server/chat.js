@@ -4,13 +4,13 @@
  * - POST /api/chat  { messages, providerId?, model? } → 返回 assistant 回复
  * - API Key 按供应商存 data/config.json 的 providers.<id>.apiKey（claude 可回退 ANTHROPIC_API_KEY）
  */
-const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 
 const { PROVIDERS, listModels: providersListModels } = require('./providers');
+const store = require('./lib/store');
 
-const DATA_DIR = path.join(__dirname, '..', 'data');
+const DATA_DIR = process.env.WORKSTATION_DATA_DIR || path.join(__dirname, '..', 'data');
 const CONFIG_FILE = path.join(DATA_DIR, 'config.json');
 const HISTORY_FILE = path.join(DATA_DIR, 'chat-history.json');
 const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
@@ -18,15 +18,6 @@ const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 function isValidConfigSegment(value) {
   const segment = String(value || '');
   return /^[a-zA-Z0-9_-]+$/.test(segment) && !FORBIDDEN_KEYS.has(segment);
-}
-
-function readJson(file, fallback) {
-  try { return JSON.parse(fs.readFileSync(file, 'utf8')); }
-  catch { return fallback; }
-}
-function writeJson(file, data) {
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, JSON.stringify(data, null, 2), 'utf8');
 }
 
 /* ---------- API Key 加密存储（AES-256-CBC） ----------
@@ -63,7 +54,7 @@ function decryptKey(stored) {
 
 /** 读取配置并迁移旧字段：顶层 apiKey（sk-ant-…）→ providers.claude.apiKey；"ollama" 等无效值忽略 */
 function loadConfig() {
-  const raw = readJson(CONFIG_FILE, {});
+  const raw = store.readJson(CONFIG_FILE, {});
   const cfg = {
     providers: {},
     currentProvider: 'claude',
@@ -99,18 +90,19 @@ function saveConfig(updates) {
     }
   }
 
-  const cfg = readJson(CONFIG_FILE, {});
-  for (const { key, parts } of paths) {
-    let obj = cfg;
-    for (let i = 0; i < parts.length - 1; i++) {
-      if (typeof obj[parts[i]] !== 'object' || obj[parts[i]] === null) obj[parts[i]] = {};
-      obj = obj[parts[i]];
+  store.updateJsonSync(CONFIG_FILE, (cfg) => {
+    for (const { key, parts } of paths) {
+      let obj = cfg;
+      for (let i = 0; i < parts.length - 1; i++) {
+        if (typeof obj[parts[i]] !== 'object' || obj[parts[i]] === null) obj[parts[i]] = {};
+        obj = obj[parts[i]];
+      }
+      let value = updates[key];
+      if (parts[parts.length - 1] === 'apiKey') value = encryptKey(value);
+      obj[parts[parts.length - 1]] = value;
     }
-    let value = updates[key];
-    if (parts[parts.length - 1] === 'apiKey') value = encryptKey(value);
-    obj[parts[parts.length - 1]] = value;
-  }
-  writeJson(CONFIG_FILE, cfg);
+    return cfg;
+  }, {});
   return loadConfig();
 }
 
@@ -190,13 +182,14 @@ async function chat(messages, opts = {}) {
 
 /** 读写对话历史（最近 N 条） */
 function getHistory(limit = 50) {
-  const h = readJson(HISTORY_FILE, []);
+  const h = store.readJson(HISTORY_FILE, []);
   return h.slice(-limit);
 }
 function pushHistory(msg) {
-  const h = readJson(HISTORY_FILE, []);
-  h.push({ ...msg, ts: new Date().toISOString() });
-  writeJson(HISTORY_FILE, h.slice(-200));
+  store.updateJsonSync(HISTORY_FILE, (history) => {
+    history.push({ ...msg, ts: new Date().toISOString() });
+    return history.slice(-200);
+  }, []);
 }
 
 module.exports = { chat, getProvider, getProviders, loadConfig, saveConfig, isValidConfigSegment, getActiveKey, getApiKeyFor, listModels, getHistory, pushHistory };
