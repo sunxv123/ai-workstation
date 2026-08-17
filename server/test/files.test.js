@@ -55,7 +55,10 @@ describe('searchFiles', () => {
     const all = await files.searchFiles('target', root, 20, 1000);
 
     assert.strictEqual(limited.length, 2);
-    assert.strictEqual(all.some((entry) => entry.path === tooDeep), false);
+    assert.strictEqual(
+      all.some((entry) => entry.path === tooDeep),
+      false
+    );
   });
 
   test('returns promptly when the timeout expires during a slow read', async (t) => {

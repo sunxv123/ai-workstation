@@ -22,13 +22,16 @@ function sendJson(req, res, code, data) {
 function readBody(req) {
   return new Promise((resolve) => {
     let data = '';
-    req.on('data', chunk => {
+    req.on('data', (chunk) => {
       data += chunk;
       if (data.length > 1e6) req.destroy();
     });
     req.on('end', () => {
-      try { resolve(JSON.parse(data)); }
-      catch { resolve({}); }
+      try {
+        resolve(JSON.parse(data));
+      } catch {
+        resolve({});
+      }
     });
   });
 }
@@ -48,7 +51,7 @@ function createApiServer() {
       return res.end();
     }
     if (!checkAuth(req, res)) return;
-    route(req, res).catch(error => {
+    route(req, res).catch((error) => {
       if (!res.headersSent) sendJson(req, res, 500, { error: String(error) });
     });
   });

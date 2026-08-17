@@ -50,22 +50,24 @@ function readCanvasAuth() {
 
 function listWorkflowRecords() {
   const flows = store.readJson(FLOWS_FILE, []);
-  return flows.filter(flow => flow.type === 'tab').map((tab) => {
-    const nodes = flows.filter(flow => flow.z === tab.id && flow.type !== 'tab');
-    return {
-      id: tab.id,
-      name: tab.label || '未命名工作流',
-      nodeCount: nodes.length,
-      disabled: !!tab.disabled,
-      injectId: (nodes.find(node => node.type === 'inject') || {}).id || null
-    };
-  });
+  return flows
+    .filter((flow) => flow.type === 'tab')
+    .map((tab) => {
+      const nodes = flows.filter((flow) => flow.z === tab.id && flow.type !== 'tab');
+      return {
+        id: tab.id,
+        name: tab.label || '未命名工作流',
+        nodeCount: nodes.length,
+        disabled: !!tab.disabled,
+        injectId: (nodes.find((node) => node.type === 'inject') || {}).id || null
+      };
+    });
 }
 
 async function getApps(req, res, context) {
   const merged = [...apps.readJson(apps.APPS_FILE, [])];
   for (const fixed of FIXED_APPS) {
-    if (!merged.some(app => app.name === fixed.name)) merged.push(fixed);
+    if (!merged.some((app) => app.name === fixed.name)) merged.push(fixed);
   }
   return json(req, res, context, 200, { apps: merged, habits: apps.habitsSummary() });
 }
@@ -82,12 +84,14 @@ async function runWorkflow(req, res, context) {
   const body = await context.readBody(req);
   try {
     const flows = store.readJson(FLOWS_FILE, []);
-    const inject = flows.find(flow => flow.z === context.params.tabId && flow.type === 'inject');
+    const inject = flows.find((flow) => flow.z === context.params.tabId && flow.type === 'inject');
     if (!inject) return json(req, res, context, 404, { error: '该工作流无触发节点' });
     const name = String(body.name || '').trim();
     const triggerBody = name ? { __user_inject_props__: [{ p: 'name', v: name, vt: 'str' }] } : {};
     const response = await fetch('http://localhost:1880/admin/inject/' + inject.id, {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(triggerBody)
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(triggerBody)
     });
     if (!response.ok) return json(req, res, context, 502, { error: 'Node-RED 触发失败 status ' + response.status });
     return json(req, res, context, 200, { ok: true, tabId: context.params.tabId });
@@ -112,8 +116,9 @@ async function createProject(req, res, context) {
 async function launchApp(req, res, context) {
   const name = (await context.readBody(req)).name;
   if (!name) return json(req, res, context, 400, { error: 'missing name' });
-  const app = apps.readJson(apps.APPS_FILE, []).find(item => item.name === name)
-    || FIXED_APPS.find(item => item.name === name);
+  const app =
+    apps.readJson(apps.APPS_FILE, []).find((item) => item.name === name) ||
+    FIXED_APPS.find((item) => item.name === name);
   if (!app) return json(req, res, context, 404, { error: 'app not found: ' + name });
   try {
     const result = await apps.launchApp(app);
@@ -156,23 +161,35 @@ async function activateRunning(req, res, context) {
 }
 
 async function getStock(req, res, context) {
-  try { return json(req, res, context, 200, await stock.fetchQuotes()); }
-  catch (error) { return json(req, res, context, 500, { error: String(error) }); }
+  try {
+    return json(req, res, context, 200, await stock.fetchQuotes());
+  } catch (error) {
+    return json(req, res, context, 500, { error: String(error) });
+  }
 }
 
 async function getNews(req, res, context) {
-  try { return json(req, res, context, 200, { items: await news.fetchNews() }); }
-  catch (error) { return json(req, res, context, 500, { error: String(error) }); }
+  try {
+    return json(req, res, context, 200, { items: await news.fetchNews() });
+  } catch (error) {
+    return json(req, res, context, 500, { error: String(error) });
+  }
 }
 
 async function getKnowledge(req, res, context) {
-  try { return json(req, res, context, 200, learning.getLearnings()); }
-  catch (error) { return json(req, res, context, 500, { error: String(error) }); }
+  try {
+    return json(req, res, context, 200, learning.getLearnings());
+  } catch (error) {
+    return json(req, res, context, 500, { error: String(error) });
+  }
 }
 
 async function getSuggestions(req, res, context) {
-  try { return json(req, res, context, 200, { suggestions: learning.generateSuggestions() }); }
-  catch (error) { return json(req, res, context, 500, { error: String(error) }); }
+  try {
+    return json(req, res, context, 200, { suggestions: learning.generateSuggestions() });
+  } catch (error) {
+    return json(req, res, context, 500, { error: String(error) });
+  }
 }
 
 async function approveSuggestion(req, res, context) {
@@ -198,34 +215,49 @@ async function serveIcon(req, res, context) {
 }
 
 async function getDrives(req, res, context) {
-  try { return json(req, res, context, 200, { drives: await files.getDrives() }); }
-  catch (error) { return json(req, res, context, 500, { error: String(error) }); }
+  try {
+    return json(req, res, context, 200, { drives: await files.getDrives() });
+  } catch (error) {
+    return json(req, res, context, 500, { error: String(error) });
+  }
 }
 
 async function getRecentDirs(req, res, context) {
-  try { return json(req, res, context, 200, { dirs: await files.getRecentDirs() }); }
-  catch (error) { return json(req, res, context, 500, { error: String(error) }); }
+  try {
+    return json(req, res, context, 200, { dirs: await files.getRecentDirs() });
+  } catch (error) {
+    return json(req, res, context, 500, { error: String(error) });
+  }
 }
 
 async function listDrive(req, res, context) {
   const requestedPath = new URL(req.url, 'http://localhost').searchParams.get('p');
   if (!isAllowedPath(requestedPath)) return json(req, res, context, 403, { error: 'path not allowed' });
-  try { return json(req, res, context, 200, { entries: await files.listDir(requestedPath || '') }); }
-  catch (error) { return json(req, res, context, 500, { error: String(error) }); }
+  try {
+    return json(req, res, context, 200, { entries: await files.listDir(requestedPath || '') });
+  } catch (error) {
+    return json(req, res, context, 500, { error: String(error) });
+  }
 }
 
 async function searchFiles(req, res, context) {
   const query = new URL(req.url, 'http://localhost').searchParams.get('q');
-  try { return json(req, res, context, 200, { results: await files.searchAll(query) }); }
-  catch (error) { return json(req, res, context, 500, { error: String(error) }); }
+  try {
+    return json(req, res, context, 200, { results: await files.searchAll(query) });
+  } catch (error) {
+    return json(req, res, context, 500, { error: String(error) });
+  }
 }
 
 async function openPath(req, res, context) {
   const body = await context.readBody(req);
   if (!body.path) return json(req, res, context, 400, { error: 'missing path' });
   if (!isAllowedPath(body.path)) return json(req, res, context, 403, { error: 'path not allowed' });
-  try { return json(req, res, context, 200, await files.openPath(body.path)); }
-  catch (error) { return json(req, res, context, 500, { error: String(error) }); }
+  try {
+    return json(req, res, context, 200, await files.openPath(body.path));
+  } catch (error) {
+    return json(req, res, context, 500, { error: String(error) });
+  }
 }
 
 async function getTodos(req, res, context) {
@@ -237,8 +269,12 @@ async function addTodo(req, res, context) {
   const text = String(body.text || '').trim();
   if (!text) return json(req, res, context, 400, { error: 'text required' });
   const item = todos.addTodo(text, {
-    source: body.source, priority: body.priority, urgent: body.urgent,
-    repeat: body.repeat, repeatConfig: body.repeatConfig, nextDue: body.nextDue
+    source: body.source,
+    priority: body.priority,
+    urgent: body.urgent,
+    repeat: body.repeat,
+    repeatConfig: body.repeatConfig,
+    nextDue: body.nextDue
   });
   return json(req, res, context, 200, { ok: true, item });
 }
@@ -254,9 +290,7 @@ async function generateTodos(req, res, context) {
 
 async function toggleTodo(req, res, context) {
   const todo = todos.toggleTodo(context.params.id);
-  return todo
-    ? json(req, res, context, 200, { ok: true, todo })
-    : json(req, res, context, 404, { error: 'not found' });
+  return todo ? json(req, res, context, 200, { ok: true, todo }) : json(req, res, context, 404, { error: 'not found' });
 }
 
 async function deleteTodo(req, res, context) {
@@ -269,13 +303,14 @@ async function completeChat(req, res, context) {
   const messages = Array.isArray(body.messages) ? body.messages : [];
   if (!messages.length) return json(req, res, context, 400, { error: 'messages required' });
   try {
-    const lastUser = [...messages].reverse().find(message => message.role === 'user');
+    const lastUser = [...messages].reverse().find((message) => message.role === 'user');
     if (lastUser) chat.pushHistory({ role: 'user', content: lastUser.content });
     const text = await chat.chat(messages, { providerId: body.providerId, model: body.model });
     chat.pushHistory({ role: 'assistant', content: text });
     return json(req, res, context, 200, { ok: true, reply: text });
   } catch (error) {
-    if (error.needsKey) return json(req, res, context, 400, { error: error.message, needsKey: true, providerId: error.providerId });
+    if (error.needsKey)
+      return json(req, res, context, 400, { error: error.message, needsKey: true, providerId: error.providerId });
     return json(req, res, context, 502, { error: error.message });
   }
 }
@@ -308,7 +343,8 @@ async function saveChatConfig(req, res, context) {
     return json(req, res, context, 400, { error: 'invalid providerId' });
   }
   const updates = {};
-  if (body.providerId && body.apiKey !== undefined) updates[`providers.${body.providerId}.apiKey`] = String(body.apiKey).trim();
+  if (body.providerId && body.apiKey !== undefined)
+    updates[`providers.${body.providerId}.apiKey`] = String(body.apiKey).trim();
   if (body.providerId && Array.isArray(body.models)) updates[`providers.${body.providerId}.models`] = body.models;
   if (body.currentProvider) updates.currentProvider = String(body.currentProvider).trim();
   if (body.currentModel) updates.currentModel = String(body.currentModel).trim();
@@ -319,9 +355,14 @@ async function saveChatConfig(req, res, context) {
 
 async function getCanvasAuth(req, res, context) {
   const credentials = readCanvasAuth();
-  if (credentials) return json(req, res, context, 200, { enabled: true, username: credentials.username, source: 'file' });
+  if (credentials)
+    return json(req, res, context, 200, { enabled: true, username: credentials.username, source: 'file' });
   if (process.env.NR_ADMIN_PASS) {
-    return json(req, res, context, 200, { enabled: true, username: process.env.NR_ADMIN_USER || 'admin', source: 'env' });
+    return json(req, res, context, 200, {
+      enabled: true,
+      username: process.env.NR_ADMIN_USER || 'admin',
+      source: 'env'
+    });
   }
   return json(req, res, context, 200, { enabled: false, source: 'none' });
 }
@@ -331,7 +372,11 @@ async function setCanvasAuth(req, res, context) {
   const password = String(body.password || '');
   const username = String(body.username || '').trim() || 'admin';
   if (!password) {
-    try { fs.unlinkSync(CANVAS_AUTH_FILE); } catch { /* Missing credentials are already disabled. */ }
+    try {
+      fs.unlinkSync(CANVAS_AUTH_FILE);
+    } catch {
+      /* Missing credentials are already disabled. */
+    }
     const enabled = !!process.env.NR_ADMIN_PASS;
     return json(req, res, context, 200, { ok: true, enabled, source: enabled ? 'env' : 'none' });
   }

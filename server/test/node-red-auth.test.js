@@ -26,7 +26,9 @@ test('settings exposes the generated API token through Node-RED global context',
 
 test('every API request flow supplies the global API token through msg.headers', () => {
   const token = settings.functionGlobalContext.workstationApiToken;
-  const requestNodes = flows.filter((node) => node.type === 'http request' && /^http:\/\/localhost:1999\/api\//.test(node.url));
+  const requestNodes = flows.filter(
+    (node) => node.type === 'http request' && /^http:\/\/localhost:1999\/api\//.test(node.url)
+  );
   assert.ok(requestNodes.length > 0);
 
   for (const requestNode of requestNodes) {
@@ -35,12 +37,15 @@ test('every API request flow supplies the global API token through msg.headers',
     assert.strictEqual(incoming[0].type, 'function', `${requestNode.id} predecessor must be a Function node`);
 
     const execute = vm.runInNewContext(`(function (msg, global) { ${incoming[0].func}\n})`);
-    const result = execute({ name: 'test-project', payload: { root: 'C:\\Temp\\project' } }, {
-      get(name) {
-        assert.strictEqual(name, 'workstationApiToken');
-        return token;
+    const result = execute(
+      { name: 'test-project', payload: { root: 'C:\\Temp\\project' } },
+      {
+        get(name) {
+          assert.strictEqual(name, 'workstationApiToken');
+          return token;
+        }
       }
-    });
+    );
 
     assert.strictEqual(result.headers['X-API-Token'], token, `${requestNode.id} must send X-API-Token`);
   }

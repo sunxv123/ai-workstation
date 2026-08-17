@@ -7,17 +7,20 @@
   const CONFIG = { SMOOTH_TAU: 0.25, MIN_COPIES: 2, COPY_HEADROOM: 2 };
 
   function buildTrack(opts) {
-    const opt = Object.assign({
-      items: [],          // 图标项数组 {id, label, icon(html)}
-      speed: 80,          // 像素/秒
-      direction: 'left',  // left | right
-      logoHeight: 34,
-      gap: 28,
-      pauseOnHover: true,
-      hoverSpeed: 0,      // 0 = hover 暂停
-      fadeOut: true,
-      className: ''
-    }, opts);
+    const opt = Object.assign(
+      {
+        items: [], // 图标项数组 {id, label, icon(html)}
+        speed: 80, // 像素/秒
+        direction: 'left', // left | right
+        logoHeight: 34,
+        gap: 28,
+        pauseOnHover: true,
+        hoverSpeed: 0, // 0 = hover 暂停
+        fadeOut: true,
+        className: ''
+      },
+      opts
+    );
 
     // 结构
     const root = document.createElement('div');
@@ -86,7 +89,10 @@
     const directionSign = opt.direction === 'left' ? 1 : -1;
     function animate(timestamp) {
       state.raf = requestAnimationFrame(animate);
-      if (state.lastTime === null) { state.lastTime = timestamp; return; }
+      if (state.lastTime === null) {
+        state.lastTime = timestamp;
+        return;
+      }
       const deltaTime = Math.max(0, (timestamp - state.lastTime) / 1000);
       state.lastTime = timestamp;
 
@@ -103,8 +109,12 @@
 
     // 事件
     if (opt.pauseOnHover) {
-      root.addEventListener('mouseenter', () => { state.isHovered = true; });
-      root.addEventListener('mouseleave', () => { state.isHovered = false; });
+      root.addEventListener('mouseenter', () => {
+        state.isHovered = true;
+      });
+      root.addEventListener('mouseleave', () => {
+        state.isHovered = false;
+      });
     }
 
     // 初始化

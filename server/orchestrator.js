@@ -45,7 +45,9 @@ class ChannelOrchestrator {
     const settings = inbox.loadSettings();
     for (const [id, ch] of this.channels) {
       if (settings.enableChannels[id] !== false) {
-        try { await ch.start(); } catch (e) {
+        try {
+          await ch.start();
+        } catch (e) {
           console.error(`[orchestrator] 渠道 ${id} 启动失败:`, e.message);
         }
       }
@@ -61,7 +63,9 @@ class ChannelOrchestrator {
    * @returns {Promise<Object>} 处理结果 { action, inboxId?, todoId?, parsed }
    */
   async _handleMessage(msg) {
-    console.log(`[orchestrator] 收到消息 [${msg.channel}] from ${msg.senderName || msg.senderId}: ${msg.text.slice(0, 50)}...`);
+    console.log(
+      `[orchestrator] 收到消息 [${msg.channel}] from ${msg.senderName || msg.senderId}: ${msg.text.slice(0, 50)}...`
+    );
 
     const settings = inbox.loadSettings();
 
@@ -73,7 +77,7 @@ class ChannelOrchestrator {
 
     // 去重检查（同一 messageId 不重复处理）
     const existing = inbox.listInbox('all');
-    const dup = existing.find(i => i.sourceMessageId === msg.messageId && i.sourceChannel === msg.channel);
+    const dup = existing.find((i) => i.sourceMessageId === msg.messageId && i.sourceChannel === msg.channel);
     if (dup) {
       console.log(`[orchestrator] 消息已处理过（${msg.messageId}），跳过`);
       return { action: 'duplicate', inboxId: dup.id };
@@ -142,7 +146,11 @@ class ChannelOrchestrator {
     this.channels.set(id, newCh);
     const settings = inbox.loadSettings();
     if (settings.enableChannels[id] !== false) {
-      try { await newCh.start(); } catch (e) { return { error: e.message }; }
+      try {
+        await newCh.start();
+      } catch (e) {
+        return { error: e.message };
+      }
     }
     return { ok: true, status: newCh.getStatus() };
   }

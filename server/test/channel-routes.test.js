@@ -60,11 +60,16 @@ beforeEach(() => {
 describe('channel route authentication', () => {
   test('does not intercept unrelated routes', async () => {
     const response = makeResponse();
-    const handled = await channelRoutes.handle({
-      url: '/api/todos',
-      method: 'GET',
-      headers: { authorization: `Bearer ${'b'.repeat(48)}` }
-    }, response, sendJson, readBody);
+    const handled = await channelRoutes.handle(
+      {
+        url: '/api/todos',
+        method: 'GET',
+        headers: { authorization: `Bearer ${'b'.repeat(48)}` }
+      },
+      response,
+      sendJson,
+      readBody
+    );
 
     assert.strictEqual(handled, false);
     assert.strictEqual(response.statusCode, null);
@@ -72,11 +77,16 @@ describe('channel route authentication', () => {
 
   test('rejects an explicitly invalid API token and reports the route handled', async () => {
     const response = makeResponse();
-    const handled = await channelRoutes.handle({
-      url: '/api/inbox',
-      method: 'GET',
-      headers: { authorization: `Bearer ${'b'.repeat(48)}` }
-    }, response, sendJson, readBody);
+    const handled = await channelRoutes.handle(
+      {
+        url: '/api/inbox',
+        method: 'GET',
+        headers: { authorization: `Bearer ${'b'.repeat(48)}` }
+      },
+      response,
+      sendJson,
+      readBody
+    );
 
     assert.strictEqual(handled, true);
     assert.strictEqual(response.statusCode, 401);
@@ -91,11 +101,16 @@ describe('channel route authentication', () => {
     });
     const response = makeResponse();
 
-    const handled = await channelRoutes.handle({
-      url: '/api/inbox?filter=pending',
-      method: 'GET',
-      headers: { 'x-api-token': API_TOKEN }
-    }, response, sendJson, readBody);
+    const handled = await channelRoutes.handle(
+      {
+        url: '/api/inbox?filter=pending',
+        method: 'GET',
+        headers: { 'x-api-token': API_TOKEN }
+      },
+      response,
+      sendJson,
+      readBody
+    );
 
     assert.strictEqual(handled, true);
     assert.strictEqual(response.statusCode, 200);
@@ -104,12 +119,17 @@ describe('channel route authentication', () => {
 
   test('lets the Feishu webhook reach its own verification with an invalid API token', async () => {
     const response = makeResponse();
-    const handled = await channelRoutes.handle({
-      url: '/api/channels/feishu/webhook',
-      method: 'POST',
-      headers: { authorization: `Bearer ${'b'.repeat(48)}` },
-      body: { type: 'url_verification', challenge: 'challenge', token: 'wrong' }
-    }, response, sendJson, readBody);
+    const handled = await channelRoutes.handle(
+      {
+        url: '/api/channels/feishu/webhook',
+        method: 'POST',
+        headers: { authorization: `Bearer ${'b'.repeat(48)}` },
+        body: { type: 'url_verification', challenge: 'challenge', token: 'wrong' }
+      },
+      response,
+      sendJson,
+      readBody
+    );
 
     assert.strictEqual(handled, true);
     assert.strictEqual(response.statusCode, 403);
@@ -117,12 +137,17 @@ describe('channel route authentication', () => {
 
   test('lets the generic webhook validate its own payload with an invalid API token', async () => {
     const response = makeResponse();
-    const handled = await channelRoutes.handle({
-      url: '/api/channels/webhook/incoming',
-      method: 'POST',
-      headers: { authorization: `Bearer ${'b'.repeat(48)}` },
-      body: {}
-    }, response, sendJson, readBody);
+    const handled = await channelRoutes.handle(
+      {
+        url: '/api/channels/webhook/incoming',
+        method: 'POST',
+        headers: { authorization: `Bearer ${'b'.repeat(48)}` },
+        body: {}
+      },
+      response,
+      sendJson,
+      readBody
+    );
 
     assert.strictEqual(handled, true);
     assert.strictEqual(response.statusCode, 400);
@@ -135,7 +160,10 @@ describe('Feishu webhook verification', () => {
     const channel = new FeishuChannel();
     const response = makeResponse();
 
-    await channel.handleWebhook({ _parsedBody: { type: 'url_verification', challenge: 'challenge', token: 'wrong' } }, response);
+    await channel.handleWebhook(
+      { _parsedBody: { type: 'url_verification', challenge: 'challenge', token: 'wrong' } },
+      response
+    );
 
     assert.strictEqual(response.statusCode, 403);
   });
@@ -151,8 +179,14 @@ describe('Feishu webhook verification', () => {
     const wrongResponse = makeResponse();
     const validResponse = makeResponse();
 
-    await channel.handleWebhook({ _parsedBody: { type: 'url_verification', challenge: 'challenge', token: 'wrong' } }, wrongResponse);
-    await channel.handleWebhook({ _parsedBody: { type: 'url_verification', challenge: 'challenge', token: 'verify-token' } }, validResponse);
+    await channel.handleWebhook(
+      { _parsedBody: { type: 'url_verification', challenge: 'challenge', token: 'wrong' } },
+      wrongResponse
+    );
+    await channel.handleWebhook(
+      { _parsedBody: { type: 'url_verification', challenge: 'challenge', token: 'verify-token' } },
+      validResponse
+    );
 
     assert.strictEqual(wrongResponse.statusCode, 401);
     assert.strictEqual(validResponse.statusCode, 200);
@@ -169,12 +203,15 @@ describe('Feishu webhook verification', () => {
     const channel = new FeishuChannel();
     const response = makeResponse();
 
-    await channel.handleWebhook({
-      _parsedBody: {
-        header: { event_type: 'im.message.receive_v1', token: 'wrong' },
-        event: {}
-      }
-    }, response);
+    await channel.handleWebhook(
+      {
+        _parsedBody: {
+          header: { event_type: 'im.message.receive_v1', token: 'wrong' },
+          event: {}
+        }
+      },
+      response
+    );
 
     assert.strictEqual(response.statusCode, 401);
   });

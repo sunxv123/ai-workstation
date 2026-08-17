@@ -35,11 +35,13 @@ function writeJsonAtomic(file, data) {
 async function updateJson(file, updater, fallback) {
   const target = path.resolve(file);
   const previous = locks.get(target) || Promise.resolve();
-  const operation = previous.catch(() => undefined).then(() => {
-    const updated = updater(readJson(target, fallback));
-    writeJsonAtomic(target, updated);
-    return updated;
-  });
+  const operation = previous
+    .catch(() => undefined)
+    .then(() => {
+      const updated = updater(readJson(target, fallback));
+      writeJsonAtomic(target, updated);
+      return updated;
+    });
 
   locks.set(target, operation);
   try {

@@ -52,7 +52,9 @@ test('activate rejects hostile pid and handle values before process execution', 
   assert.ok(running.activate.length >= 3, 'activate must accept an injected process executor');
 
   let calls = 0;
-  const execProcess = () => { calls++; };
+  const execProcess = () => {
+    calls++;
+  };
 
   await assert.rejects(running.activate(hostileValue, undefined, execProcess), /invalid pid/);
   await assert.rejects(running.activate(321, hostileValue, execProcess), /invalid hwnd/);

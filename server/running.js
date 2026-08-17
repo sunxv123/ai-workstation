@@ -15,12 +15,15 @@ function runPS(script) {
   return new Promise((resolve, reject) => {
     // 前置 chcp 65001 保证中文窗口标题以 UTF-8 输出
     const full = `[Console]::OutputEncoding = [System.Text.Encoding]::UTF8; chcp 65001 | Out-Null; ` + script;
-    execFile('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', full],
+    execFile(
+      'powershell',
+      ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', full],
       { encoding: 'utf8', maxBuffer: 8 * 1024 * 1024, windowsHide: true },
       (err, stdout) => {
         if (err) return reject(err);
         resolve(stdout);
-      });
+      }
+    );
   });
 }
 
@@ -84,7 +87,9 @@ const WINACT = path.join(__dirname, 'winact.exe');
 const fs = require('fs');
 
 function parseWindows(output) {
-  const text = String(output || '').replace(/^\uFEFF/, '').trim();
+  const text = String(output || '')
+    .replace(/^\uFEFF/, '')
+    .trim();
   const windows = text ? JSON.parse(text) : [];
   return Array.isArray(windows) ? windows : [windows];
 }
@@ -92,12 +97,19 @@ function parseWindows(output) {
 function listWithWinact() {
   if (!fs.existsSync(WINACT)) return Promise.reject(new Error('winact.exe not found'));
   return new Promise((resolve, reject) => {
-    execFile(WINACT, ['--list'], { encoding: 'utf8', maxBuffer: 8 * 1024 * 1024, windowsHide: true },
+    execFile(
+      WINACT,
+      ['--list'],
+      { encoding: 'utf8', maxBuffer: 8 * 1024 * 1024, windowsHide: true },
       (error, stdout) => {
         if (error) return reject(error);
-        try { resolve(parseWindows(stdout)); }
-        catch (parseError) { reject(parseError); }
-      });
+        try {
+          resolve(parseWindows(stdout));
+        } catch (parseError) {
+          reject(parseError);
+        }
+      }
+    );
   });
 }
 
@@ -119,14 +131,14 @@ function formatRunningWindows(windows, knownApps) {
     const first = processWindows[0];
     const app = matchKnown(knownApps, first.name);
     const best = processWindows.reduce((a, b) => (b.area > a.area ? b : a), first);
-    const hung = processWindows.some(window => window.hung === 1 || window.hung === true);
+    const hung = processWindows.some((window) => window.hung === 1 || window.hung === true);
     result.push({ pid, name: first.name, title: best.title, hwnd: best.hwnd, hung, app: app ? app.name : null });
   }
 
   // 去重同名进程（微信多实例只留一个）+ 已知应用排前 + 挂起进程排最后 + 上限 50
   const seen = new Set();
   const final = [];
-  const sortKey = (record) => record.app ? 'app:' + record.app : 'proc:' + String(record.name).toLowerCase();
+  const sortKey = (record) => (record.app ? 'app:' + record.app : 'proc:' + String(record.name).toLowerCase());
   const sorted = result.sort((a, b) => {
     if (!!a.hung !== !!b.hung) return (a.hung ? 1 : 0) - (b.hung ? 1 : 0);
     return (a.app ? 0 : 1) - (b.app ? 0 : 1);
@@ -151,8 +163,11 @@ function createRunningService(dependencies = {}) {
   let inFlight = null;
 
   async function discover() {
-    try { return await listNative(); }
-    catch { return listFallback(); }
+    try {
+      return await listNative();
+    } catch {
+      return listFallback();
+    }
   }
 
   async function listRunning(knownApps) {
@@ -168,7 +183,9 @@ function createRunningService(dependencies = {}) {
           cachedAt = now();
           return windows;
         })
-        .finally(() => { inFlight = null; });
+        .finally(() => {
+          inFlight = null;
+        });
     }
     return formatRunningWindows(await inFlight, knownApps);
   }
@@ -220,14 +237,20 @@ function positiveInteger(value, label) {
 function activate(pid, hwnd, execProcess) {
   execProcess = execProcess || execFile;
   let num;
-  try { num = positiveInteger(pid, 'pid'); }
-  catch (error) { return Promise.reject(error); }
+  try {
+    num = positiveInteger(pid, 'pid');
+  } catch (error) {
+    return Promise.reject(error);
+  }
 
   const hasHwnd = hwnd !== undefined && hwnd !== null && hwnd !== '';
   let h = 0;
   if (hasHwnd) {
-    try { h = positiveInteger(hwnd, 'hwnd'); }
-    catch (error) { return Promise.reject(error); }
+    try {
+      h = positiveInteger(hwnd, 'hwnd');
+    } catch (error) {
+      return Promise.reject(error);
+    }
   }
 
   if (hasHwnd && fs.existsSync(WINACT)) {
@@ -238,8 +261,10 @@ function activate(pid, hwnd, execProcess) {
         const code = Number(err && err.code);
         // winact 返回 4 = 窗口句柄失效；返回 5 = 窗口假死
         if (code === 5) return resolve({ ok: false, error: '应用已无响应（假死），请先关闭并重新打开' });
-        const msg = code === 4 || /exit code 4/.test(String(err)) || String(err.code || '').includes('4')
-          ? '窗口句柄已失效（应用可能已关闭）' : ('切换失败: ' + (err.message || err.code || ''));
+        const msg =
+          code === 4 || /exit code 4/.test(String(err)) || String(err.code || '').includes('4')
+            ? '窗口句柄已失效（应用可能已关闭）'
+            : '切换失败: ' + (err.message || err.code || '');
         resolve({ ok: false, error: msg });
       });
     });
@@ -247,7 +272,9 @@ function activate(pid, hwnd, execProcess) {
 
   // 回退：按 pid 找主窗口（无 hwnd 时）
   return new Promise((resolve, reject) => {
-    execProcess('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', ACTIVATE_SCRIPT],
+    execProcess(
+      'powershell',
+      ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', ACTIVATE_SCRIPT],
       {
         encoding: 'utf8',
         maxBuffer: 8 * 1024 * 1024,
@@ -260,7 +287,8 @@ function activate(pid, hwnd, execProcess) {
         if (out === 'OK') return resolve({ ok: true });
         if (out === 'HUNG') return resolve({ ok: false, error: '应用已无响应（假死），请先关闭并重新打开' });
         resolve({ ok: false, error: '未找到可恢复的窗口（已完全退出到托盘）' });
-      });
+      }
+    );
   });
 }
 

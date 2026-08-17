@@ -100,10 +100,13 @@ describe('shared JSON persistence', () => {
     chat.pushHistory({ role: 'assistant', content: 'hi' });
     chat.saveConfig({ currentProvider: 'qwen', 'providers.qwen.apiKey': 'test-key' });
 
-    assert.deepStrictEqual(chat.getHistory().map(({ role, content }) => ({ role, content })), [
-      { role: 'user', content: 'hello' },
-      { role: 'assistant', content: 'hi' }
-    ]);
+    assert.deepStrictEqual(
+      chat.getHistory().map(({ role, content }) => ({ role, content })),
+      [
+        { role: 'user', content: 'hello' },
+        { role: 'assistant', content: 'hi' }
+      ]
+    );
     assert.strictEqual(chat.loadConfig().providers.qwen.apiKey, 'test-key');
   });
 
@@ -132,7 +135,10 @@ describe('shared JSON persistence', () => {
     const response = await requestApi('POST', '/api/watchlist', { codes: ['600000', '000001'] });
 
     assert.strictEqual(response.status, 200);
-    assert.deepStrictEqual(JSON.parse(fs.readFileSync(path.join(TEST_DIR, 'stock-watchlist.json'), 'utf8')), ['600000', '000001']);
+    assert.deepStrictEqual(JSON.parse(fs.readFileSync(path.join(TEST_DIR, 'stock-watchlist.json'), 'utf8')), [
+      '600000',
+      '000001'
+    ]);
   });
 
   test('canvas credentials can be written and read from the configured data root', async () => {

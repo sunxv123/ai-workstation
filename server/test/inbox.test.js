@@ -107,15 +107,19 @@ beforeEach(() => {
 
 describe('Feature A shared persistence', () => {
   test('retains 20 inbox items added from concurrent callers', async () => {
-    await Promise.all(Array.from({ length: 20 }, (_, index) => (
-      Promise.resolve().then(() => inbox.addInboxItem(message(index), parsed(index)))
-    )));
+    await Promise.all(
+      Array.from({ length: 20 }, (_, index) =>
+        Promise.resolve().then(() => inbox.addInboxItem(message(index), parsed(index)))
+      )
+    );
 
     const items = inbox.listInbox('all');
     assert.strictEqual(items.length, 20);
     assert.strictEqual(new Set(items.map((item) => item.id)).size, 20);
-    assert.deepStrictEqual(items.map((item) => item.sourceMessageId).sort(),
-      Array.from({ length: 20 }, (_, index) => `message-${index}`).sort());
+    assert.deepStrictEqual(
+      items.map((item) => item.sourceMessageId).sort(),
+      Array.from({ length: 20 }, (_, index) => `message-${index}`).sort()
+    );
   });
 
   test('retains fields from separate inbox settings updates', async () => {
@@ -149,11 +153,16 @@ describe('Feature A shared persistence', () => {
     const item = inbox.addInboxItem(message(1), parsed(1));
     const response = makeResponse();
 
-    const handled = await channelRoutes.handle({
-      url: `/api/inbox/${item.id}`,
-      method: 'DELETE',
-      headers: { 'x-api-token': API_TOKEN }
-    }, response, sendJson, async () => ({}));
+    const handled = await channelRoutes.handle(
+      {
+        url: `/api/inbox/${item.id}`,
+        method: 'DELETE',
+        headers: { 'x-api-token': API_TOKEN }
+      },
+      response,
+      sendJson,
+      async () => ({})
+    );
 
     assert.strictEqual(handled, true);
     assert.strictEqual(response.statusCode, 200);

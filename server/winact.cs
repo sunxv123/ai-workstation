@@ -108,7 +108,7 @@ class WinAct
                         ",\"hung\":" + (IsHungAppWindow(hWnd) ? "1" : "0") + "}");
                 }
             }
-            catch { }
+            catch { /* Windows can disappear while they are being enumerated. */ }
             return true;
         }, IntPtr.Zero);
 
@@ -142,13 +142,13 @@ class WinAct
         bool attached = false;
         if (fgTid != winTid)
         {
-            try { attached = AttachThreadInput(winTid, fgTid, true); } catch { }
+            try { attached = AttachThreadInput(winTid, fgTid, true); } catch { /* Foreground activation can continue unattached. */ }
         }
         BringWindowToTop(h);
         SetForegroundWindow(h);
         if (attached)
         {
-            try { AttachThreadInput(winTid, fgTid, false); } catch { }
+            try { AttachThreadInput(winTid, fgTid, false); } catch { /* The target thread may already have exited. */ }
         }
         return 0;
     }

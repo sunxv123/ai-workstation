@@ -57,7 +57,7 @@ function encryptKey(plain) {
   const cipher = crypto.createCipheriv('aes-256-gcm', key, iv);
   const ciphertext = Buffer.concat([cipher.update(String(plain), 'utf8'), cipher.final()]);
   const tag = cipher.getAuthTag();
-  return GCM_PREFIX + [iv, tag, ciphertext].map(value => value.toString('base64')).join(':');
+  return GCM_PREFIX + [iv, tag, ciphertext].map((value) => value.toString('base64')).join(':');
 }
 
 function decryptKey(stored) {
@@ -74,7 +74,9 @@ function decryptKey(stored) {
       decipher.setAuthTag(tag);
       const ciphertext = Buffer.from(ciphertextText, 'base64');
       return Buffer.concat([decipher.update(ciphertext), decipher.final()]).toString('utf8');
-    } catch { return ''; }
+    } catch {
+      return '';
+    }
   }
   if (stored.startsWith('enc:')) {
     const key = legacyKey();
@@ -86,7 +88,9 @@ function decryptKey(stored) {
       const ciphertext = Buffer.from(parts.slice(2).join(':'), 'base64');
       const decipher = crypto.createDecipheriv('aes-256-cbc', key, iv);
       return Buffer.concat([decipher.update(ciphertext), decipher.final()]).toString('utf8');
-    } catch { return ''; }
+    } catch {
+      return '';
+    }
   }
   return stored;
 }
@@ -115,7 +119,7 @@ function loadConfig() {
   if (raw.currentProvider) cfg.currentProvider = raw.currentProvider;
   if (raw.currentModel) cfg.currentModel = raw.currentModel;
   // 校验 currentProvider 是否在注册表内，否则回退 claude
-  if (!PROVIDERS.some(p => p.id === cfg.currentProvider)) cfg.currentProvider = 'claude';
+  if (!PROVIDERS.some((p) => p.id === cfg.currentProvider)) cfg.currentProvider = 'claude';
   return cfg;
 }
 
@@ -129,33 +133,40 @@ function saveConfig(updates) {
     }
   }
 
-  store.updateJsonSync(CONFIG_FILE, (cfg) => {
-    for (const { key, parts } of paths) {
-      let obj = cfg;
-      for (let i = 0; i < parts.length - 1; i++) {
-        if (typeof obj[parts[i]] !== 'object' || obj[parts[i]] === null) obj[parts[i]] = {};
-        obj = obj[parts[i]];
+  store.updateJsonSync(
+    CONFIG_FILE,
+    (cfg) => {
+      for (const { key, parts } of paths) {
+        let obj = cfg;
+        for (let i = 0; i < parts.length - 1; i++) {
+          if (typeof obj[parts[i]] !== 'object' || obj[parts[i]] === null) obj[parts[i]] = {};
+          obj = obj[parts[i]];
+        }
+        let value = updates[key];
+        if (parts[parts.length - 1] === 'apiKey') value = encryptKey(value);
+        obj[parts[parts.length - 1]] = value;
       }
-      let value = updates[key];
-      if (parts[parts.length - 1] === 'apiKey') value = encryptKey(value);
-      obj[parts[parts.length - 1]] = value;
-    }
-    return cfg;
-  }, {});
+      return cfg;
+    },
+    {}
+  );
   return loadConfig();
 }
 
 function getProvider(id) {
-  return PROVIDERS.find(p => p.id === id) || null;
+  return PROVIDERS.find((p) => p.id === id) || null;
 }
 function getProviders() {
   // 返回给前端：不含 apiKey；支持 config 里持久化的模型覆盖
   const cfg = loadConfig();
-  return PROVIDERS.map(p => ({
-    id: p.id, name: p.name, label: p.label,
-    models: (cfg.providers?.[p.id]?.models && Array.isArray(cfg.providers[p.id].models) && cfg.providers[p.id].models.length)
-      ? cfg.providers[p.id].models
-      : p.models
+  return PROVIDERS.map((p) => ({
+    id: p.id,
+    name: p.name,
+    label: p.label,
+    models:
+      cfg.providers?.[p.id]?.models && Array.isArray(cfg.providers[p.id].models) && cfg.providers[p.id].models.length
+        ? cfg.providers[p.id].models
+        : p.models
   }));
 }
 
@@ -210,11 +221,17 @@ async function chat(messages, opts = {}) {
       });
       if (!res.ok) {
         let detail = '';
-        try { detail = await res.text(); } catch {}
+        try {
+          detail = await res.text();
+        } catch {
+          /* Some providers return an unreadable error body. */
+        }
         throw new Error(`HTTP ${res.status}: ${detail.slice(0, 300)}`);
       }
       return provider.parseResponse(await res.json());
-    } catch (e) { lastErr = e; }
+    } catch (e) {
+      lastErr = e;
+    }
   }
   throw new Error(provider.label + ' 请求失败: ' + (lastErr.message || lastErr));
 }
@@ -225,10 +242,26 @@ function getHistory(limit = 50) {
   return h.slice(-limit);
 }
 function pushHistory(msg) {
-  store.updateJsonSync(HISTORY_FILE, (history) => {
-    history.push({ ...msg, ts: new Date().toISOString() });
-    return history.slice(-200);
-  }, []);
+  store.updateJsonSync(
+    HISTORY_FILE,
+    (history) => {
+      history.push({ ...msg, ts: new Date().toISOString() });
+      return history.slice(-200);
+    },
+    []
+  );
 }
 
-module.exports = { chat, getProvider, getProviders, loadConfig, saveConfig, isValidConfigSegment, getActiveKey, getApiKeyFor, listModels, getHistory, pushHistory };
+module.exports = {
+  chat,
+  getProvider,
+  getProviders,
+  loadConfig,
+  saveConfig,
+  isValidConfigSegment,
+  getActiveKey,
+  getApiKeyFor,
+  listModels,
+  getHistory,
+  pushHistory
+};

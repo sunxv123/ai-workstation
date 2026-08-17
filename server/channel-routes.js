@@ -53,14 +53,14 @@ async function handle(req, res, sendJson, readBody) {
   if (p === '/api/channels' && method === 'GET') {
     const orch = getOrchestrator();
     await orch.init();
-    return respond( 200, { channels: orch.getChannelStatuses() });
+    return respond(200, { channels: orch.getChannelStatuses() });
   }
 
   /* ===== 飞书配置 ===== */
   if (p === '/api/channels/feishu/config' && method === 'GET') {
     const cfg = loadFeishuConfig();
     // 脱敏：不返回 appSecret
-    return respond( 200, {
+    return respond(200, {
       appId: cfg.appId || '',
       mode: cfg.mode,
       enabled: cfg.enabled,
@@ -81,14 +81,14 @@ async function handle(req, res, sendJson, readBody) {
     if (body.enabled !== undefined) updates.enabled = !!body.enabled;
     if (body.autoReply !== undefined) updates.autoReply = !!body.autoReply;
     saveFeishuConfig(updates);
-    return respond( 200, { ok: true });
+    return respond(200, { ok: true });
   }
 
   /* ===== 重启飞书渠道 ===== */
   if (p === '/api/channels/feishu/restart' && method === 'POST') {
     const orch = getOrchestrator();
     const r = await orch.restartChannel('feishu');
-    return respond( r.error ? 400 : 200, r);
+    return respond(r.error ? 400 : 200, r);
   }
 
   /* ===== 飞书 Webhook 回调入口 ===== */
@@ -96,7 +96,7 @@ async function handle(req, res, sendJson, readBody) {
     const orch = getOrchestrator();
     await orch.init();
     const feishu = orch.getChannel('feishu');
-    if (!feishu) return respond( 500, { error: '飞书渠道未注册' });
+    if (!feishu) return respond(500, { error: '飞书渠道未注册' });
 
     // 飞书回调需要原始 body，这里手动读取（readBody 会 JSON.parse）
     const body = await readBody(req);
@@ -110,7 +110,7 @@ async function handle(req, res, sendJson, readBody) {
     const orch = getOrchestrator();
     await orch.init();
     const webhook = orch.getChannel('webhook');
-    if (!webhook) return respond( 500, { error: 'Webhook 渠道未注册' });
+    if (!webhook) return respond(500, { error: 'Webhook 渠道未注册' });
     const body = await readBody(req);
     req._parsedBody = body;
     await webhook.handleWebhook(req, res);
@@ -120,26 +120,29 @@ async function handle(req, res, sendJson, readBody) {
   /* ===== 收件箱列表 ===== */
   if (p === '/api/inbox' && method === 'GET') {
     const filter = u.searchParams.get('filter') || 'pending';
-    return respond( 200, { items: inbox.listInbox(filter) });
+    return respond(200, { items: inbox.listInbox(filter) });
   }
 
   /* ===== 收件箱统计 ===== */
   if (p === '/api/inbox/stats' && method === 'GET') {
-    return respond( 200, inbox.getStats());
+    return respond(200, inbox.getStats());
   }
 
   /* ===== 收件箱设置 ===== */
   if (p === '/api/inbox/settings' && method === 'GET') {
-    return respond( 200, inbox.loadSettings());
+    return respond(200, inbox.loadSettings());
   }
   if (p === '/api/inbox/settings' && method === 'POST') {
     const body = await readBody(req);
     const updates = {};
-    if (body.mode !== undefined) updates.mode = ['confirm', 'auto', 'auto_all'].includes(body.mode) ? body.mode : 'confirm';
-    if (body.confidenceThreshold !== undefined) updates.confidenceThreshold = Math.min(1, Math.max(0, Number(body.confidenceThreshold) || 0.85));
-    if (body.expireHours !== undefined) updates.expireHours = Math.min(720, Math.max(1, Number(body.expireHours) || 72));
+    if (body.mode !== undefined)
+      updates.mode = ['confirm', 'auto', 'auto_all'].includes(body.mode) ? body.mode : 'confirm';
+    if (body.confidenceThreshold !== undefined)
+      updates.confidenceThreshold = Math.min(1, Math.max(0, Number(body.confidenceThreshold) || 0.85));
+    if (body.expireHours !== undefined)
+      updates.expireHours = Math.min(720, Math.max(1, Number(body.expireHours) || 72));
     if (body.enableChannels !== undefined) updates.enableChannels = body.enableChannels;
-    return respond( 200, { ok: true, settings: inbox.saveSettings(updates) });
+    return respond(200, { ok: true, settings: inbox.saveSettings(updates) });
   }
 
   /* ===== 审批通过 ===== */
@@ -147,7 +150,7 @@ async function handle(req, res, sendJson, readBody) {
     const id = p.split('/')[3];
     const body = await readBody(req);
     const r = inbox.approveItem(id, body);
-    return respond( r.error ? 400 : 200, r);
+    return respond(r.error ? 400 : 200, r);
   }
 
   /* ===== 拒绝 ===== */
@@ -155,14 +158,14 @@ async function handle(req, res, sendJson, readBody) {
     const id = p.split('/')[3];
     const body = await readBody(req);
     const r = inbox.rejectItem(id, String(body.reason || ''));
-    return respond( r.error ? 400 : 200, r);
+    return respond(r.error ? 400 : 200, r);
   }
 
   /* ===== 删除条目 ===== */
   if (p.startsWith('/api/inbox/') && method === 'DELETE') {
     const id = p.split('/')[3];
     inbox.deleteItem(id);
-    return respond( 200, { ok: true });
+    return respond(200, { ok: true });
   }
 
   return false; // 未匹配

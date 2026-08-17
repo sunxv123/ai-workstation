@@ -24,36 +24,40 @@ const NODE_RED_URL = 'http://localhost:1880';
  */
 function generateSuggestions() {
   const habits = apps.habitsSummary();
-  const all = store.updateJsonSync(SUGGEST_FILE, (existing) => {
-    const suggestions = [];
-    for (const h of habits) {
-      if (h.count >= 5 && !existing.some(s => s.type === 'quicklaunch' && s.name === h.name)) {
-        suggestions.push({
-          id: 's' + Date.now() + Math.random().toString(36).slice(2, 6),
-          type: 'quicklaunch',
-          name: h.name,
-          reason: `${h.name} 你已使用 ${h.count} 次，且近期常用`,
-          action: `一键启动 ${h.name}`,
-          status: 'pending',
-          createdAt: new Date().toISOString()
-        });
+  const all = store.updateJsonSync(
+    SUGGEST_FILE,
+    (existing) => {
+      const suggestions = [];
+      for (const h of habits) {
+        if (h.count >= 5 && !existing.some((s) => s.type === 'quicklaunch' && s.name === h.name)) {
+          suggestions.push({
+            id: 's' + Date.now() + Math.random().toString(36).slice(2, 6),
+            type: 'quicklaunch',
+            name: h.name,
+            reason: `${h.name} 你已使用 ${h.count} 次，且近期常用`,
+            action: `一键启动 ${h.name}`,
+            status: 'pending',
+            createdAt: new Date().toISOString()
+          });
+        }
+        if (h.count >= 3 && h.recencyDays > 7 && !existing.some((s) => s.type === 'remind' && s.name === h.name)) {
+          suggestions.push({
+            id: 's' + Date.now() + Math.random().toString(36).slice(2, 6),
+            type: 'remind',
+            name: h.name,
+            reason: `${h.name} 已 ${h.recencyDays} 天未用，可能常用`,
+            action: `把 ${h.name} 加入常驻启动`,
+            status: 'pending',
+            createdAt: new Date().toISOString()
+          });
+        }
       }
-      if (h.count >= 3 && h.recencyDays > 7 && !existing.some(s => s.type === 'remind' && s.name === h.name)) {
-        suggestions.push({
-          id: 's' + Date.now() + Math.random().toString(36).slice(2, 6),
-          type: 'remind',
-          name: h.name,
-          reason: `${h.name} 已 ${h.recencyDays} 天未用，可能常用`,
-          action: `把 ${h.name} 加入常驻启动`,
-          status: 'pending',
-          createdAt: new Date().toISOString()
-        });
-      }
-    }
-    return existing.concat(suggestions);
-  }, []);
+      return existing.concat(suggestions);
+    },
+    []
+  );
   // 返回全部 pending 建议（含历史）
-  return all.filter(s => s.status === 'pending');
+  return all.filter((s) => s.status === 'pending');
 }
 
 /**
@@ -75,10 +79,43 @@ function buildLaunchFlow(appName, tabId, nodeId) {
   const code = `msg.payload = {name: '${appName.replace(/'/g, "\\'")}'};\nreturn msg;`;
   return [
     { id: tabId, type: 'tab', label: `一键启动 ${appName}` },
-    { id: nodeId, type: 'inject', z: tabId, name: `▶ 一键启动 ${appName}`, topic: '', payload: '', payloadType: 'date', repeat: '', crontab: '', once: false, wires: [[fnId]] },
+    {
+      id: nodeId,
+      type: 'inject',
+      z: tabId,
+      name: `▶ 一键启动 ${appName}`,
+      topic: '',
+      payload: '',
+      payloadType: 'date',
+      repeat: '',
+      crontab: '',
+      once: false,
+      wires: [[fnId]]
+    },
     { id: fnId, type: 'function', z: tabId, name: `param ${appName}`, func: code, outputs: 1, wires: [[reqId]] },
-    { id: reqId, type: 'http request', z: tabId, name: `启动 ${appName}`, method: 'POST', url: 'http://localhost:1999/api/launch', headers: [{ key: 'Content-Type', value: 'application/json' }], ret: 'obj', tls: '', wires: [[dbgId]] },
-    { id: dbgId, type: 'debug', z: tabId, name: '完成', active: true, tosidebar: true, console: false, tostatus: false, wires: [] }
+    {
+      id: reqId,
+      type: 'http request',
+      z: tabId,
+      name: `启动 ${appName}`,
+      method: 'POST',
+      url: 'http://localhost:1999/api/launch',
+      headers: [{ key: 'Content-Type', value: 'application/json' }],
+      ret: 'obj',
+      tls: '',
+      wires: [[dbgId]]
+    },
+    {
+      id: dbgId,
+      type: 'debug',
+      z: tabId,
+      name: '完成',
+      active: true,
+      tosidebar: true,
+      console: false,
+      tostatus: false,
+      wires: []
+    }
   ];
 }
 
@@ -94,7 +131,7 @@ async function deployLaunchFlow(appName) {
   const newNodes = buildLaunchFlow(appName, tabId, nodeId);
 
   // 若同名 tab 已存在，不再重复生成
-  if (existing.some(n => n.type === 'tab' && n.label === `一键启动 ${appName}`)) {
+  if (existing.some((n) => n.type === 'tab' && n.label === `一键启动 ${appName}`)) {
     return { deployed: true, message: `一键启动 ${appName} 已存在` };
   }
   const flows = existing.concat(newNodes);
@@ -117,13 +154,17 @@ async function deployLaunchFlow(appName) {
 
 async function approveSuggestion(id) {
   let s = null;
-  store.updateJsonSync(SUGGEST_FILE, (list) => {
-    s = list.find(x => x.id === id) || null;
-    if (!s) return list;
-    s.status = 'approved';
-    s.approvedAt = new Date().toISOString();
-    return list;
-  }, []);
+  store.updateJsonSync(
+    SUGGEST_FILE,
+    (list) => {
+      s = list.find((x) => x.id === id) || null;
+      if (!s) return list;
+      s.status = 'approved';
+      s.approvedAt = new Date().toISOString();
+      return list;
+    },
+    []
+  );
   if (!s) return { error: '建议不存在' };
 
   // 固化工作流：一键启动型 → 部署真实 Node-RED 流（等待部署完成，前端即时可见）

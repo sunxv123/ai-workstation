@@ -55,7 +55,8 @@ function checkAuth(req, res, options = {}) {
     const supplied = bearerMatch[1].trim();
     if (constantTimeEqual(supplied, expected) || (envFallback && constantTimeEqual(supplied, envFallback))) return true;
   }
-  if (xToken && (constantTimeEqual(xToken, expected) || (envFallback && constantTimeEqual(xToken, envFallback)))) return true;
+  if (xToken && (constantTimeEqual(xToken, expected) || (envFallback && constantTimeEqual(xToken, envFallback))))
+    return true;
 
   if (!hasAuthorization && !hasXToken) {
     const warn = options.warn || console.warn;

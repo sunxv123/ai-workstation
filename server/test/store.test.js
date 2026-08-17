@@ -81,9 +81,16 @@ describe('updateJson', () => {
     store.writeJsonAtomic(file, { count: 1 });
     const failure = new Error('updater failed');
 
-    await assert.rejects(store.updateJson(file, () => {
-      throw failure;
-    }, { count: 0 }), failure);
+    await assert.rejects(
+      store.updateJson(
+        file,
+        () => {
+          throw failure;
+        },
+        { count: 0 }
+      ),
+      failure
+    );
 
     assert.deepStrictEqual(store.readJson(file, null), { count: 1 });
     assert.deepStrictEqual(tempFiles(dir), []);
@@ -93,9 +100,16 @@ describe('updateJson', () => {
     const dir = makeTempDir(t);
     const file = path.join(dir, 'state.json');
 
-    await assert.rejects(store.updateJson(file, () => {
-      throw new Error('first update failed');
-    }, { count: 0 }), /first update failed/);
+    await assert.rejects(
+      store.updateJson(
+        file,
+        () => {
+          throw new Error('first update failed');
+        },
+        { count: 0 }
+      ),
+      /first update failed/
+    );
 
     const result = await store.updateJson(file, (current) => ({ count: current.count + 1 }), { count: 0 });
 
@@ -107,12 +121,18 @@ describe('updateJson', () => {
     const dir = makeTempDir(t);
     const file = path.join(dir, 'counter.json');
 
-    const results = await Promise.all(Array.from({ length: 20 }, (_, index) => (
-      store.updateJson(file, (current) => ({
-        count: current.count + 1,
-        indexes: current.indexes.concat(index)
-      }), { count: 0, indexes: [] })
-    )));
+    const results = await Promise.all(
+      Array.from({ length: 20 }, (_, index) =>
+        store.updateJson(
+          file,
+          (current) => ({
+            count: current.count + 1,
+            indexes: current.indexes.concat(index)
+          }),
+          { count: 0, indexes: [] }
+        )
+      )
+    );
 
     assert.strictEqual(results.length, 20);
     assert.deepStrictEqual(store.readJson(file, null), {

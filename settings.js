@@ -25,7 +25,9 @@ function canvasAuthMiddleware(req, res, next) {
   try {
     const c = JSON.parse(fs.readFileSync(CANVAS_AUTH_FILE, 'utf8'));
     if (c && c.username && c.passwordHash) creds = c;
-  } catch { /* 文件不存在或损坏时回退环境变量 */ }
+  } catch {
+    /* 文件不存在或损坏时回退环境变量 */
+  }
   if (!creds && ENV_CANVAS_HASH) creds = { username: ENV_CANVAS_USER, passwordHash: ENV_CANVAS_HASH };
   if (!creds) return next();
 
@@ -49,7 +51,7 @@ module.exports = {
   flowFilePretty: true,
   userDir: __dirname,
   httpAdminRoot: '/admin',
-  httpStatic: __dirname + '/public',
+  httpStatic: path.join(__dirname, 'public'),
   disableEditor: false,
   // 仅本机监听，防止局域网访问画布和首页
   uiHost: '127.0.0.1',

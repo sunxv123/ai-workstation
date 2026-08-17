@@ -51,7 +51,8 @@ function ruleBasedParse(text) {
   const todayStr = now.toISOString().slice(0, 10);
 
   // 动作词触发
-  const actionWords = /完成|处理|安排|提交|review|跟进|修复|准备|发送|确认|整理|更新|检查|部署|测试|审批|回复|完成|做|写|改|修|买|订|联系|通知|提醒|组织|召开|计划/;
+  const actionWords =
+    /完成|处理|安排|提交|review|跟进|修复|准备|发送|确认|整理|更新|检查|部署|测试|审批|回复|完成|做|写|改|修|买|订|联系|通知|提醒|组织|召开|计划/;
   const isTask = actionWords.test(text);
 
   // 截止时间提取
@@ -84,7 +85,10 @@ function ruleBasedParse(text) {
   const priority = urgent ? 'high' : 'medium';
 
   // 标题：取第一行或前 30 字
-  const firstLine = text.split('\n')[0].replace(/@\S+\s*/g, '').trim();
+  const firstLine = text
+    .split('\n')[0]
+    .replace(/@\S+\s*/g, '')
+    .trim();
   const title = firstLine.slice(0, 30) || text.slice(0, 30);
 
   return {

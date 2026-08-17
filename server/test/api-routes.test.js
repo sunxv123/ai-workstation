@@ -24,7 +24,9 @@ const restores = [];
 function replace(target, name, implementation) {
   const original = target[name];
   target[name] = implementation;
-  restores.push(() => { target[name] = original; });
+  restores.push(() => {
+    target[name] = original;
+  });
 }
 
 replace(apps, 'readJson', () => []);

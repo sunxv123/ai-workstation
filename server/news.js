@@ -20,7 +20,9 @@ function loadSources() {
   try {
     const s = JSON.parse(fs.readFileSync(SOURCES_FILE, 'utf8'));
     if (Array.isArray(s) && s.length) return s;
-  } catch (e) {}
+  } catch (e) {
+    /* Missing or invalid custom sources fall back to defaults. */
+  }
   return DEFAULT_SOURCES;
 }
 
@@ -34,13 +36,14 @@ function createNewsService(dependencies = {}) {
 
   async function fetchOneSource(src) {
     try {
-      const url = src.rss.startsWith('http') && src.rss.includes('rss2json')
-        ? src.rss
-        : `https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(src.rss)}`;
+      const url =
+        src.rss.startsWith('http') && src.rss.includes('rss2json')
+          ? src.rss
+          : `https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(src.rss)}`;
       const res = await fetchImpl(url, { signal: AbortSignal.timeout(8000) });
       const data = await res.json();
       const feedItems = (data.items || []).slice(0, 5);
-      return feedItems.map(item => ({
+      return feedItems.map((item) => ({
         cat: src.name,
         title: item.title,
         link: item.link,
@@ -58,10 +61,8 @@ function createNewsService(dependencies = {}) {
 
     const sources = getSources().slice(0, 6);
     const settled = await Promise.allSettled(sources.map(fetchOneSource));
-    const items = settled.flatMap(result => result.status === 'fulfilled' ? result.value : []);
-    cachedNews = items
-      .sort((a, b) => (new Date(b.date || 0)) - (new Date(a.date || 0)))
-      .slice(0, 30);
+    const items = settled.flatMap((result) => (result.status === 'fulfilled' ? result.value : []));
+    cachedNews = items.sort((a, b) => new Date(b.date || 0) - new Date(a.date || 0)).slice(0, 30);
     cachedAt = now();
     return cachedNews;
   }

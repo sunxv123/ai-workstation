@@ -16,7 +16,12 @@ const ROOT = path.join(__dirname, '..');
 (function loadEnv() {
   const file = path.join(ROOT, '.env');
   if (typeof process.loadEnvFile === 'function') {
-    try { process.loadEnvFile(file); return; } catch (e) { return; }
+    try {
+      process.loadEnvFile(file);
+      return;
+    } catch (e) {
+      return;
+    }
   }
   try {
     const text = fs.readFileSync(file, 'utf8');
@@ -31,7 +36,9 @@ const ROOT = path.join(__dirname, '..');
       }
       if (process.env[m[1]] === undefined) process.env[m[1]] = value;
     }
-  } catch (e) { /* 无 .env 属正常 */ }
+  } catch (e) {
+    /* 无 .env 属正常 */
+  }
 })();
 
 function start(name, cmd, args) {
@@ -42,9 +49,9 @@ function start(name, cmd, args) {
     shell: false,
     env: { ...process.env }
   });
-  child.stdout.on('data', d => process.stdout.write(`[${name}] ${d}`));
-  child.stderr.on('data', d => process.stdout.write(`[${name}] ${d}`));
-  child.on('exit', code => console.log(`[${name}] 退出 code=${code}`));
+  child.stdout.on('data', (d) => process.stdout.write(`[${name}] ${d}`));
+  child.stderr.on('data', (d) => process.stdout.write(`[${name}] ${d}`));
+  child.on('exit', (code) => console.log(`[${name}] 退出 code=${code}`));
   return child;
 }
 

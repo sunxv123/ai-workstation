@@ -23,7 +23,7 @@ class WebhookChannel extends BaseChannel {
 
     await this.emitMessage({
       channel: 'webhook',
-      messageId: body.id || body.messageId || ('wh-' + Date.now()),
+      messageId: body.id || body.messageId || 'wh-' + Date.now(),
       text,
       rawType: body.type || 'text',
       senderId: body.sender || body.userId || '',

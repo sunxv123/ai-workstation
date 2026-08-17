@@ -14,12 +14,15 @@ function runPS(script) {
   return new Promise((resolve, reject) => {
     // 前置 chcp 65001 保证中文卷名以 UTF-8 输出
     const full = `[Console]::OutputEncoding = [System.Text.Encoding]::UTF8; chcp 65001 | Out-Null; ` + script;
-    execFile('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', full],
+    execFile(
+      'powershell',
+      ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', full],
       { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, windowsHide: true },
       (err, stdout) => {
         if (err) return reject(err);
         resolve(stdout);
-      });
+      }
+    );
   });
 }
 
@@ -40,9 +43,18 @@ async function getDrives() {
     }
   `;
   const out = await runPS(script);
-  const drives = out.trim().split(/\r?\n/).filter(Boolean).map(s => {
-    try { return JSON.parse(s); } catch { return null; }
-  }).filter(Boolean);
+  const drives = out
+    .trim()
+    .split(/\r?\n/)
+    .filter(Boolean)
+    .map((s) => {
+      try {
+        return JSON.parse(s);
+      } catch {
+        return null;
+      }
+    })
+    .filter(Boolean);
   return drives;
 }
 
@@ -55,15 +67,22 @@ async function listDir(p) {
   }
   if (!resolved || resolved.length < 3) return [];
   let entries;
-  try { entries = fs.readdirSync(resolved, { withFileTypes: true }); }
-  catch { return []; }
+  try {
+    entries = fs.readdirSync(resolved, { withFileTypes: true });
+  } catch {
+    return [];
+  }
   return entries
-    .filter(e => !e.name.startsWith('$'))
-    .map(e => {
+    .filter((e) => !e.name.startsWith('$'))
+    .map((e) => {
       const full = path.join(resolved, e.name);
       let size = null;
       if (e.isFile()) {
-        try { size = fs.statSync(full).size; } catch {}
+        try {
+          size = fs.statSync(full).size;
+        } catch {
+          /* The entry may disappear during enumeration. */
+        }
       }
       return { name: e.name, isDir: e.isDirectory(), size, path: full };
     })
@@ -91,7 +110,8 @@ async function searchFiles(q, rootDir, limit = 40, timeoutMs = 6000) {
     for (const entry of entries) {
       if (timedOut || results.length >= limit) break;
       const name = entry.name;
-      if (name.startsWith('$') || name === 'System Volume Information' || name === 'node_modules' || name === '.git') continue;
+      if (name.startsWith('$') || name === 'System Volume Information' || name === 'node_modules' || name === '.git')
+        continue;
       if (name.toLowerCase().includes(lowerQuery)) {
         results.push({ name, path: path.join(dir, name), isDir: entry.isDirectory() });
       }
@@ -112,7 +132,9 @@ async function searchFiles(q, rootDir, limit = 40, timeoutMs = 6000) {
 
 /** 搜索：遍历固定目录 + 所有磁盘根（浅层） */
 async function searchAll(q) {
-  q = String(q || '').trim().toLowerCase();
+  q = String(q || '')
+    .trim()
+    .toLowerCase();
   if (q.length < 1) return [];
   const out = [];
   // 固定目录（深度5）
@@ -133,10 +155,18 @@ async function searchAll(q) {
         out.push(...r);
       }
     }
-  } catch {}
+  } catch {
+    /* Unavailable drives are skipped. */
+  }
   // 去重 + 截断
   const seen = new Set();
-  return out.filter(f => { if (seen.has(f.path)) return false; seen.add(f.path); return true; }).slice(0, 60);
+  return out
+    .filter((f) => {
+      if (seen.has(f.path)) return false;
+      seen.add(f.path);
+      return true;
+    })
+    .slice(0, 60);
 }
 
 function openPath(p, spawnProcess) {
@@ -151,7 +181,9 @@ function openPath(p, spawnProcess) {
       child.on('error', reject);
       child.unref();
       setTimeout(() => resolve({ ok: true }), 200);
-    } catch (e) { reject(e); }
+    } catch (e) {
+      reject(e);
+    }
   });
 }
 
@@ -160,12 +192,19 @@ function getRecentDirs() {
   return new Promise((resolve) => {
     const py = process.env.WORKSTATION_PYTHON || 'python';
     const script = path.join(__dirname, 'read-recent-dirs.py');
-    execFile(py, [script], { encoding: 'utf8', maxBuffer: 8 * 1024 * 1024, windowsHide: true, timeout: 8000 },
+    execFile(
+      py,
+      [script],
+      { encoding: 'utf8', maxBuffer: 8 * 1024 * 1024, windowsHide: true, timeout: 8000 },
       (err, stdout) => {
         if (err) return resolve([]);
-        try { resolve(JSON.parse(stdout)); }
-        catch { resolve([]); }
-      });
+        try {
+          resolve(JSON.parse(stdout));
+        } catch {
+          resolve([]);
+        }
+      }
+    );
   });
 }
 

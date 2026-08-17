@@ -51,13 +51,13 @@ function nextOccurrence(repeat, cfg, from, { includeToday = false } = {}) {
     return includeToday ? base : addDays(base, 1);
   }
   if (repeat === 'weekly') {
-    const wd = (cfg && cfg.weekday != null) ? Number(cfg.weekday) : 1;
+    const wd = cfg && cfg.weekday != null ? Number(cfg.weekday) : 1;
     let delta = (wd - base.getDay() + 7) % 7;
     if (!includeToday && delta === 0) delta = 7;
     return addDays(base, delta);
   }
   if (repeat === 'monthly') {
-    const dom = (cfg && cfg.dayOfMonth) ? Number(cfg.dayOfMonth) : 1;
+    const dom = cfg && cfg.dayOfMonth ? Number(cfg.dayOfMonth) : 1;
     let cand = new Date(base.getFullYear(), base.getMonth(), clampDay(base.getFullYear(), base.getMonth(), dom));
     if (cand < base || (!includeToday && cand.getTime() === base.getTime())) {
       const nm = base.getMonth() + 1;
@@ -84,11 +84,13 @@ function validDateStr(s) {
   return typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s);
 }
 function sanitizeRepeatConfig(repeat, cfg) {
-  const c = (cfg && typeof cfg === 'object') ? cfg : {};
-  if (repeat === 'weekly') return { weekday: Number.isInteger(c.weekday) && c.weekday >= 0 && c.weekday <= 6 ? c.weekday : 1 };
+  const c = cfg && typeof cfg === 'object' ? cfg : {};
+  if (repeat === 'weekly')
+    return { weekday: Number.isInteger(c.weekday) && c.weekday >= 0 && c.weekday <= 6 ? c.weekday : 1 };
   if (repeat === 'monthly') return { dayOfMonth: c.dayOfMonth >= 1 && c.dayOfMonth <= 31 ? Number(c.dayOfMonth) : 1 };
   if (repeat === 'yearly') {
-    const m = c.monthDay && Number(c.monthDay.month) >= 1 && Number(c.monthDay.month) <= 12 ? Number(c.monthDay.month) : 1;
+    const m =
+      c.monthDay && Number(c.monthDay.month) >= 1 && Number(c.monthDay.month) <= 12 ? Number(c.monthDay.month) : 1;
     const d = c.monthDay && Number(c.monthDay.day) >= 1 && Number(c.monthDay.day) <= 31 ? Number(c.monthDay.day) : 1;
     return { monthDay: { month: m, day: d } };
   }
@@ -160,63 +162,91 @@ function addTodo(text, opts = {}) {
     repeatConfig: rc,
     nextDue: rp
       ? dateOnly(nextOccurrence(rp, rc, new Date(), { includeToday: true }))
-      : (validDateStr(nextDue) ? nextDue : dateOnly(new Date()))
+      : validDateStr(nextDue)
+        ? nextDue
+        : dateOnly(new Date())
   };
-  store.updateJsonSync(TODOS_FILE, (todos) => {
-    todos.push(item);
-    return todos;
-  }, []);
+  store.updateJsonSync(
+    TODOS_FILE,
+    (todos) => {
+      todos.push(item);
+      return todos;
+    },
+    []
+  );
   return item;
 }
 
 function toggleTodo(id) {
   let toggled = null;
-  store.updateJsonSync(TODOS_FILE, (todos) => {
-    toggled = todos.find(x => x.id === id) || null;
-    if (!toggled) return todos;
-    toggled.done = !toggled.done;
-    if (toggled.done) toggled.doneAt = new Date().toISOString();
-    return todos;
-  }, []);
+  store.updateJsonSync(
+    TODOS_FILE,
+    (todos) => {
+      toggled = todos.find((x) => x.id === id) || null;
+      if (!toggled) return todos;
+      toggled.done = !toggled.done;
+      if (toggled.done) toggled.doneAt = new Date().toISOString();
+      return todos;
+    },
+    []
+  );
   return toggled;
 }
 
 function deleteTodo(id) {
   let deleted = false;
-  store.updateJsonSync(TODOS_FILE, (todos) => {
-    const next = todos.filter(x => x.id !== id);
-    deleted = next.length !== todos.length;
-    return next;
-  }, []);
+  store.updateJsonSync(
+    TODOS_FILE,
+    (todos) => {
+      const next = todos.filter((x) => x.id !== id);
+      deleted = next.length !== todos.length;
+      return next;
+    },
+    []
+  );
   return deleted;
 }
 
 /** 从 pending 建议自动生成待办（已生成过的不重复） */
 function generateFromSuggestions(suggestions) {
   let added = 0;
-  store.updateJsonSync(TODOS_FILE, (todos) => {
-    for (const s of (suggestions || [])) {
-      if (s.status !== 'pending') continue;
-      const exists = todos.some(t => t.text === s.action && !t.done);
-      if (exists) continue;
-      todos.push({
-        id: 't' + Date.now() + Math.random().toString(36).slice(2, 6) + added,
-        text: s.action,
-        done: false,
-        source: 'auto',
-        suggestionId: s.id,
-        createdAt: new Date().toISOString(),
-        priority: 'medium',
-        urgent: false,
-        repeat: null,
-        repeatConfig: null,
-        nextDue: dateOnly(new Date())
-      });
-      added++;
-    }
-    return todos;
-  }, []);
+  store.updateJsonSync(
+    TODOS_FILE,
+    (todos) => {
+      for (const s of suggestions || []) {
+        if (s.status !== 'pending') continue;
+        const exists = todos.some((t) => t.text === s.action && !t.done);
+        if (exists) continue;
+        todos.push({
+          id: 't' + Date.now() + Math.random().toString(36).slice(2, 6) + added,
+          text: s.action,
+          done: false,
+          source: 'auto',
+          suggestionId: s.id,
+          createdAt: new Date().toISOString(),
+          priority: 'medium',
+          urgent: false,
+          repeat: null,
+          repeatConfig: null,
+          nextDue: dateOnly(new Date())
+        });
+        added++;
+      }
+      return todos;
+    },
+    []
+  );
   return added;
 }
 
-module.exports = { listTodos, addTodo, toggleTodo, deleteTodo, generateFromSuggestions, nextOccurrence, dateOnly, sanitizeRepeatConfig, sortTodos };
+module.exports = {
+  listTodos,
+  addTodo,
+  toggleTodo,
+  deleteTodo,
+  generateFromSuggestions,
+  nextOccurrence,
+  dateOnly,
+  sanitizeRepeatConfig,
+  sortTodos
+};

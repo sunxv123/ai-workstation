@@ -128,9 +128,13 @@ describe('API key authenticated encryption', () => {
     resetConfig();
     const secret = 'fixed-test-secret';
     useSecret(t, secret);
-    fs.writeFileSync(CONFIG_FILE, JSON.stringify({
-      providers: { qwen: { apiKey: legacyEncrypt('legacy-key', secret) } }
-    }), 'utf8');
+    fs.writeFileSync(
+      CONFIG_FILE,
+      JSON.stringify({
+        providers: { qwen: { apiKey: legacyEncrypt('legacy-key', secret) } }
+      }),
+      'utf8'
+    );
 
     assert.strictEqual(chat.loadConfig().providers.qwen.apiKey, 'legacy-key');
     chat.saveConfig({ 'providers.qwen.apiKey': 'legacy-key' });

@@ -35,14 +35,15 @@ describe('API token persistence', () => {
     const tokenPath = makeTempTokenFile();
     t.after(() => fs.rmSync(tokenPath.dir, { recursive: true, force: true }));
     const projectRoot = path.join(__dirname, '..', '..');
-    const result = spawnSync(process.execPath, [
-      '-e',
-      "const auth=require('./server/lib/auth'); process.stdout.write(auth.TOKEN_FILE)"
-    ], {
-      cwd: projectRoot,
-      encoding: 'utf8',
-      env: { ...process.env, WORKSTATION_API_TOKEN_FILE: tokenPath.file }
-    });
+    const result = spawnSync(
+      process.execPath,
+      ['-e', "const auth=require('./server/lib/auth'); process.stdout.write(auth.TOKEN_FILE)"],
+      {
+        cwd: projectRoot,
+        encoding: 'utf8',
+        env: { ...process.env, WORKSTATION_API_TOKEN_FILE: tokenPath.file }
+      }
+    );
 
     assert.strictEqual(result.status, 0, result.stderr);
     assert.strictEqual(result.stdout, tokenPath.file);
@@ -81,8 +82,18 @@ describe('API authentication', () => {
     const bearerResponse = makeResponse();
     const xTokenResponse = makeResponse();
 
-    assert.strictEqual(auth.checkAuth({ method: 'GET', headers: { authorization: `Bearer ${'a'.repeat(48)}` } }, bearerResponse, { tokenFile: tokenPath.file }), true);
-    assert.strictEqual(auth.checkAuth({ method: 'GET', headers: { 'x-api-token': 'a'.repeat(48) } }, xTokenResponse, { tokenFile: tokenPath.file }), true);
+    assert.strictEqual(
+      auth.checkAuth({ method: 'GET', headers: { authorization: `Bearer ${'a'.repeat(48)}` } }, bearerResponse, {
+        tokenFile: tokenPath.file
+      }),
+      true
+    );
+    assert.strictEqual(
+      auth.checkAuth({ method: 'GET', headers: { 'x-api-token': 'a'.repeat(48) } }, xTokenResponse, {
+        tokenFile: tokenPath.file
+      }),
+      true
+    );
     assert.strictEqual(bearerResponse.statusCode, null);
     assert.strictEqual(xTokenResponse.statusCode, null);
   });
@@ -93,7 +104,11 @@ describe('API authentication', () => {
     fs.writeFileSync(tokenPath.file, 'a'.repeat(48), 'utf8');
     const response = makeResponse();
 
-    const allowed = auth.checkAuth({ method: 'GET', headers: { authorization: `Bearer ${'b'.repeat(48)}` } }, response, { tokenFile: tokenPath.file });
+    const allowed = auth.checkAuth(
+      { method: 'GET', headers: { authorization: `Bearer ${'b'.repeat(48)}` } },
+      response,
+      { tokenFile: tokenPath.file }
+    );
 
     assert.strictEqual(allowed, false);
     assert.strictEqual(response.statusCode, 401);
@@ -125,10 +140,22 @@ describe('API authentication', () => {
 
 describe('CORS and path boundaries', () => {
   test('echoes only localhost HTTP origins', () => {
-    assert.strictEqual(auth.corsHeaders({ headers: { origin: 'http://localhost:1880' } })['Access-Control-Allow-Origin'], 'http://localhost:1880');
-    assert.strictEqual(auth.corsHeaders({ headers: { origin: 'https://127.0.0.1:1999' } })['Access-Control-Allow-Origin'], 'https://127.0.0.1:1999');
-    assert.strictEqual(auth.corsHeaders({ headers: { origin: 'https://evil.example' } })['Access-Control-Allow-Origin'], 'null');
-    assert.strictEqual(auth.corsHeaders({ headers: { origin: 'http://localhost.evil.example' } })['Access-Control-Allow-Origin'], 'null');
+    assert.strictEqual(
+      auth.corsHeaders({ headers: { origin: 'http://localhost:1880' } })['Access-Control-Allow-Origin'],
+      'http://localhost:1880'
+    );
+    assert.strictEqual(
+      auth.corsHeaders({ headers: { origin: 'https://127.0.0.1:1999' } })['Access-Control-Allow-Origin'],
+      'https://127.0.0.1:1999'
+    );
+    assert.strictEqual(
+      auth.corsHeaders({ headers: { origin: 'https://evil.example' } })['Access-Control-Allow-Origin'],
+      'null'
+    );
+    assert.strictEqual(
+      auth.corsHeaders({ headers: { origin: 'http://localhost.evil.example' } })['Access-Control-Allow-Origin'],
+      'null'
+    );
     assert.strictEqual(auth.corsHeaders({ headers: {} })['Access-Control-Allow-Origin'], 'null');
   });
 

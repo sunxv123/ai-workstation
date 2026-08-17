@@ -46,7 +46,10 @@ test('news requests all sources before any source finishes', async () => {
   pending[2].resolve(response([{ title: 'three', pubDate: '2026-01-03' }]));
   const result = await resultPromise;
 
-  assert.deepStrictEqual(result.map(item => item.title), ['three', 'two', 'one']);
+  assert.deepStrictEqual(
+    result.map((item) => item.title),
+    ['three', 'two', 'one']
+  );
 });
 
 test('one failed news source does not fail the aggregate', async () => {

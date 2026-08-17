@@ -8,11 +8,11 @@
   if (!container || typeof THREE === 'undefined' || typeof SimplexNoise === 'undefined') return;
 
   // ============ Three.js 场景 ============
-  const scene  = new THREE.Scene();
+  const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(35, window.innerWidth / window.innerHeight, 0.1, 1000);
 
   const INITIAL_ZOOM = 25;
-  camera.position.z  = INITIAL_ZOOM;
+  camera.position.z = INITIAL_ZOOM;
 
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
   renderer.setSize(window.innerWidth, window.innerHeight);
@@ -59,35 +59,35 @@
   // ============ A. 程序化地球（6 万粒子） ============
   function createEarth() {
     const landParticles = 60000;
-    const landPos       = [];
-    const landColors    = [];
-    const noiseGen      = new SimplexNoise('seed-terra-firma-v2');
+    const landPos = [];
+    const landColors = [];
+    const noiseGen = new SimplexNoise('seed-terra-firma-v2');
 
     const colLandBase = new THREE.Color('#3e6b48');
     const colLandHigh = new THREE.Color('#9abf8a');
-    const colPeak     = new THREE.Color('#ffffff');
+    const colPeak = new THREE.Color('#ffffff');
 
     for (let i = 0; i < landParticles; i++) {
       const rBase = 5.0;
       const theta = Math.random() * Math.PI * 2;
-      const phi   = Math.acos(2 * Math.random() - 1);
+      const phi = Math.acos(2 * Math.random() - 1);
 
-      let x = rBase * Math.sin(phi) * Math.cos(theta);
-      let y = rBase * Math.sin(phi) * Math.sin(theta);
-      let z = rBase * Math.cos(phi);
+      const x = rBase * Math.sin(phi) * Math.cos(theta);
+      const y = rBase * Math.sin(phi) * Math.sin(theta);
+      const z = rBase * Math.cos(phi);
 
       let n = 0;
       n += noiseGen.noise3D(x * 0.15, y * 0.15, z * 0.15) * 1.2;
       n += noiseGen.noise3D(x * 0.6, y * 0.6, z * 0.6) * 0.25;
 
       if (n > 0.1) {
-        let h = (n - 0.1) * 1.2;
+        const h = (n - 0.1) * 1.2;
         const reliefScale = 0.06;
-        const rMod = rBase + (Math.max(0, h) * reliefScale);
+        const rMod = rBase + Math.max(0, h) * reliefScale;
         const scale = rMod / rBase;
         landPos.push(x * scale, y * scale, z * scale);
 
-        let c = new THREE.Color();
+        const c = new THREE.Color();
         if (h < 0.5) {
           c.copy(colLandBase).lerp(colLandHigh, h / 0.5);
         } else {
@@ -102,7 +102,10 @@
     geo.setAttribute('color', new THREE.Float32BufferAttribute(landColors, 3));
 
     const mat = new THREE.PointsMaterial({
-      size: 0.045, vertexColors: true, transparent: true, opacity: 0.9
+      size: 0.045,
+      vertexColors: true,
+      transparent: true,
+      opacity: 0.9
     });
     earthSystemGroup.add(new THREE.Points(geo, mat));
 
@@ -119,16 +122,16 @@
 
   function createClouds() {
     const cloudParticles = 20000;
-    const cloudPos       = [];
-    const cloudGen       = new SimplexNoise('cloud-layer-v3');
+    const cloudPos = [];
+    const cloudGen = new SimplexNoise('cloud-layer-v3');
 
     for (let i = 0; i < cloudParticles; i++) {
-      const r     = 5 + 0.2 + Math.random() * 0.1;
+      const r = 5 + 0.2 + Math.random() * 0.1;
       const theta = Math.random() * Math.PI * 2;
-      const phi   = Math.acos(2 * Math.random() - 1);
-      const x     = r * Math.sin(phi) * Math.cos(theta);
-      const y     = r * Math.sin(phi) * Math.sin(theta);
-      const z     = r * Math.cos(phi);
+      const phi = Math.acos(2 * Math.random() - 1);
+      const x = r * Math.sin(phi) * Math.cos(theta);
+      const y = r * Math.sin(phi) * Math.sin(theta);
+      const z = r * Math.cos(phi);
 
       let n = cloudGen.noise3D(x * 0.15, y * 0.1, z * 0.15);
       n += 0.4 * cloudGen.noise3D(x * 0.8, y * 0.8, z * 0.8);
@@ -139,7 +142,10 @@
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(cloudPos, 3));
     const mat = new THREE.PointsMaterial({
-      color: 0xffffff, size: 0.06, transparent: true, opacity: 0.35
+      color: 0xffffff,
+      size: 0.06,
+      transparent: true,
+      opacity: 0.35
     });
     cloudGroup.add(new THREE.Points(geo, mat));
   }
@@ -149,9 +155,9 @@
   const leoSats = [];
 
   function createLEOSatellites() {
-    const colors       = [0xffffff, 0xe06236, 0x7da5c6, 0xffffff];
-    const radii        = [6.0, 6.5, 5.8, 7.0];
-    const speeds       = [0.005, -0.003, 0.006, 0.002];
+    const colors = [0xffffff, 0xe06236, 0x7da5c6, 0xffffff];
+    const radii = [6.0, 6.5, 5.8, 7.0];
+    const speeds = [0.005, -0.003, 0.006, 0.002];
     const inclinations = [0, Math.PI / 2, Math.PI / 4, -Math.PI / 6];
 
     for (let i = 0; i < 4; i++) {
@@ -159,16 +165,26 @@
       orbitContainer.rotation.z = inclinations[i];
       leoGroup.add(orbitContainer);
 
-      const curve    = new THREE.EllipseCurve(0, 0, radii[i], radii[i], 0, 2 * Math.PI, false, 0);
+      const curve = new THREE.EllipseCurve(0, 0, radii[i], radii[i], 0, 2 * Math.PI, false, 0);
       const geometry = new THREE.BufferGeometry().setFromPoints(curve.getPoints(64));
-      const line     = new THREE.Line(geometry, new THREE.LineDashedMaterial({
-        color: colors[i], opacity: 0.15, transparent: true, dashSize: 0.3, gapSize: 0.3
-      }));
+      const line = new THREE.Line(
+        geometry,
+        new THREE.LineDashedMaterial({
+          color: colors[i],
+          opacity: 0.15,
+          transparent: true,
+          dashSize: 0.3,
+          gapSize: 0.3
+        })
+      );
       line.computeLineDistances();
       line.rotation.x = Math.PI / 2;
       orbitContainer.add(line);
 
-      const mesh = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.05, 0.05), new THREE.MeshBasicMaterial({ color: colors[i] }));
+      const mesh = new THREE.Mesh(
+        new THREE.BoxGeometry(0.1, 0.05, 0.05),
+        new THREE.MeshBasicMaterial({ color: colors[i] })
+      );
       orbitContainer.add(mesh);
       leoSats.push({ mesh, radius: radii[i], speed: speeds[i], angle: Math.random() * Math.PI * 2 });
     }
@@ -178,41 +194,48 @@
   // ============ D. 月球（1200 粒子） ============
   const moonBodyGroup = new THREE.Group();
   moonSystemGroup.add(moonBodyGroup);
-  let moonAngle    = 0;
+  let moonAngle = 0;
   const moonRadius = 8.5;
 
   function createMoon() {
-    const curve     = new THREE.EllipseCurve(0, 0, moonRadius, moonRadius, 0, 2 * Math.PI, false, 0);
-    const geometry  = new THREE.BufferGeometry().setFromPoints(curve.getPoints(128));
-    const orbitLine = new THREE.Line(geometry, new THREE.LineDashedMaterial({
-      color: 0xaaaaaa, opacity: 0.08, transparent: true, dashSize: 0.5, gapSize: 0.5
-    }));
+    const curve = new THREE.EllipseCurve(0, 0, moonRadius, moonRadius, 0, 2 * Math.PI, false, 0);
+    const geometry = new THREE.BufferGeometry().setFromPoints(curve.getPoints(128));
+    const orbitLine = new THREE.Line(
+      geometry,
+      new THREE.LineDashedMaterial({
+        color: 0xaaaaaa,
+        opacity: 0.08,
+        transparent: true,
+        dashSize: 0.5,
+        gapSize: 0.5
+      })
+    );
     orbitLine.computeLineDistances();
     orbitLine.rotation.x = Math.PI / 2;
     moonSystemGroup.add(orbitLine);
 
     const moonParticles = 1200;
-    const mPos          = [];
-    const mColors       = [];
-    const moonGen       = new SimplexNoise('luna-v2-refined');
+    const mPos = [];
+    const mColors = [];
+    const moonGen = new SimplexNoise('luna-v2-refined');
 
-    const colMaria    = new THREE.Color('#1f242b');
-    const colHigh     = new THREE.Color('#e6e8eb');
+    const colMaria = new THREE.Color('#1f242b');
+    const colHigh = new THREE.Color('#e6e8eb');
     const colRegolith = new THREE.Color('#7a7e85');
 
     for (let i = 0; i < moonParticles; i++) {
-      const r     = 0.8;
+      const r = 0.8;
       const theta = Math.random() * Math.PI * 2;
-      const phi   = Math.acos(2 * Math.random() - 1);
-      const x     = r * Math.sin(phi) * Math.cos(theta);
-      const y     = r * Math.sin(phi) * Math.sin(theta);
-      const z     = r * Math.cos(phi);
+      const phi = Math.acos(2 * Math.random() - 1);
+      const x = r * Math.sin(phi) * Math.cos(theta);
+      const y = r * Math.sin(phi) * Math.sin(theta);
+      const z = r * Math.cos(phi);
       mPos.push(x, y, z);
 
-      let n       = moonGen.noise3D(x * 2.5, y * 2.5, z * 2.5);
-      let nDetail = moonGen.noise3D(x * 6.0, y * 6.0, z * 6.0) * 0.3;
-      let val     = (n + nDetail + 1) / 2;
-      let c       = new THREE.Color();
+      const n = moonGen.noise3D(x * 2.5, y * 2.5, z * 2.5);
+      const nDetail = moonGen.noise3D(x * 6.0, y * 6.0, z * 6.0) * 0.3;
+      const val = (n + nDetail + 1) / 2;
+      const c = new THREE.Color();
       if (val < 0.45) {
         c.copy(colMaria).lerp(colRegolith, val / 0.45);
       } else {
@@ -224,9 +247,15 @@
     const moonGeo = new THREE.BufferGeometry();
     moonGeo.setAttribute('position', new THREE.Float32BufferAttribute(mPos, 3));
     moonGeo.setAttribute('color', new THREE.Float32BufferAttribute(mColors, 3));
-    const moonPoints = new THREE.Points(moonGeo, new THREE.PointsMaterial({
-      size: 0.045, vertexColors: true, transparent: true, opacity: 1.0
-    }));
+    const moonPoints = new THREE.Points(
+      moonGeo,
+      new THREE.PointsMaterial({
+        size: 0.045,
+        vertexColors: true,
+        transparent: true,
+        opacity: 1.0
+      })
+    );
     moonBodyGroup.add(moonPoints);
 
     const wireGeo = new THREE.WireframeGeometry(new THREE.SphereGeometry(0.8, 16, 16));
@@ -242,7 +271,11 @@
     if (e.target !== container) return;
     State.isDragging = true;
     State.prev = { x: e.clientX, y: e.clientY };
-    try { container.setPointerCapture(e.pointerId); } catch (err) {}
+    try {
+      container.setPointerCapture(e.pointerId);
+    } catch (err) {
+      /* Pointer capture is optional. */
+    }
   });
 
   container.addEventListener('pointermove', (e) => {
@@ -254,15 +287,23 @@
     State.prev = { x: e.clientX, y: e.clientY };
   });
 
-  container.addEventListener('pointerup', () => { State.isDragging = false; });
-  container.addEventListener('pointercancel', () => { State.isDragging = false; });
+  container.addEventListener('pointerup', () => {
+    State.isDragging = false;
+  });
+  container.addEventListener('pointercancel', () => {
+    State.isDragging = false;
+  });
 
   // 滚轮缩放
-  container.addEventListener('wheel', (e) => {
-    e.preventDefault();
-    State.initialZ *= (1 + e.deltaY * 0.001);
-    State.initialZ = Math.max(12, Math.min(60, State.initialZ));
-  }, { passive: false });
+  container.addEventListener(
+    'wheel',
+    (e) => {
+      e.preventDefault();
+      State.initialZ *= 1 + e.deltaY * 0.001;
+      State.initialZ = Math.max(12, Math.min(60, State.initialZ));
+    },
+    { passive: false }
+  );
 
   // ============ resize 同步 ============
   function onResize() {
@@ -279,8 +320,16 @@
     running = !document.hidden;
     if (running) animate();
   });
-  window.__earthBgPause = () => { running = false; };
-  window.__earthBgResume = () => { if (!running) { running = true; lastFrameTime = 0; animate(); } };
+  window.__earthBgPause = () => {
+    running = false;
+  };
+  window.__earthBgResume = () => {
+    if (!running) {
+      running = true;
+      lastFrameTime = 0;
+      animate();
+    }
+  };
 
   // ============ 动画循环 ============
   function animate(now) {
@@ -299,7 +348,7 @@
     cloudGroup.rotation.y += 0.0005;
 
     // LEO 卫星
-    leoSats.forEach(sat => {
+    leoSats.forEach((sat) => {
       sat.angle += sat.speed;
       sat.mesh.position.x = sat.radius * Math.cos(sat.angle);
       sat.mesh.position.z = sat.radius * Math.sin(sat.angle);
