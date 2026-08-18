@@ -32,8 +32,9 @@ function nextNumber() {
 /** 模板的编号文件夹名（按编号升序） */
 function templateDirs() {
   if (!fs.existsSync(TEMPLATE_ROOT)) return [];
-  return fs.readdirSync(TEMPLATE_ROOT)
-    .filter(n => /^\d+、/.test(n))
+  return fs
+    .readdirSync(TEMPLATE_ROOT)
+    .filter((n) => /^\d+、/.test(n))
     .sort((a, b) => {
       const na = Number(/^(\d+)、/.exec(a)[1]);
       const nb = Number(/^(\d+)、/.exec(b)[1]);

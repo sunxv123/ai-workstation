@@ -109,6 +109,14 @@
         <span class="icon-btn__front"><span class="icon-btn__icon">✅</span></span>
         <span class="icon-btn__label">待办</span>
       </button>
+      <button class="icon-btn" data-view="inbox" aria-label="收件箱" onclick="switchView('inbox')">
+        <span class="icon-btn__back" style="background: linear-gradient(hsl(11, 72%, 48%), hsl(43, 58%, 45%))"></span>
+        <span class="icon-btn__front">
+          <span class="icon-btn__icon">✉</span>
+          <span class="inbox-badge" id="inboxBadge" aria-label="待确认数量"></span>
+        </span>
+        <span class="icon-btn__label">收件箱</span>
+      </button>
       <button class="icon-btn" data-view="chat" aria-label="对话" onclick="switchView('chat')">
         <span class="icon-btn__back" style="background: linear-gradient(hsl(43, 90%, 50%), hsl(28, 90%, 50%))"></span>
         <span class="icon-btn__front"><span class="icon-btn__icon">💬</span></span>
@@ -323,6 +331,43 @@
         </div>
       </section>
 
+      <!-- ===== 收件箱 ===== -->
+      <section class="view" id="view-inbox">
+        <div class="inbox-layout">
+          <div class="panel inbox-panel">
+            <div class="panel-head">
+              <h2>待确认任务</h2>
+              <button class="ghost-btn sm" data-inbox-action="refresh">刷新</button>
+            </div>
+            <div class="inbox-list" id="inboxList" role="list" aria-live="polite">
+              <div class="file-empty">正在加载收件箱…</div>
+            </div>
+          </div>
+          <aside class="inbox-sidebar">
+            <div class="panel">
+              <div class="panel-head"><h2>处理模式</h2></div>
+              <label class="inbox-setting" for="inboxModeSelect">
+                <span>消息转任务</span>
+                <select id="inboxModeSelect">
+                  <option value="confirm">人工确认</option>
+                  <option value="auto">高置信度自动创建</option>
+                  <option value="auto_all">全部自动创建</option>
+                </select>
+              </label>
+            </div>
+            <div class="panel grow">
+              <div class="panel-head">
+                <h2>消息渠道</h2>
+                <button class="ghost-btn sm" data-channel-action="refresh">刷新</button>
+              </div>
+              <div class="channel-list" id="channelList" aria-live="polite">
+                <div class="file-empty">正在加载渠道状态…</div>
+              </div>
+            </div>
+          </aside>
+        </div>
+      </section>
+
       <!-- ===== 对话 ===== -->
       <section class="view" id="view-chat">
         <div class="chat-wrap">
@@ -459,6 +504,7 @@
   <script src="/js/letter-glitch.js"></script>
   <script src="/js/logoloop.js"></script>
   <script src="/js/app.js"></script>
+  <script src="/js/inbox.js"></script>
   <!-- NASA 3D 行星背景（r128 全局版 three，与 module 版无冲突） -->
   <script defer src="/vendor/three.min.js"></script>
   <script defer src="/vendor/simplex-noise.min.js"></script>

@@ -26,7 +26,9 @@ function readEastmoney() {
       try {
         const arr = JSON.parse(stdout.trim());
         resolve(Array.isArray(arr) ? arr : []);
-      } catch { resolve([]); }
+      } catch {
+        resolve([]);
+      }
     });
   });
 }
@@ -36,28 +38,37 @@ async function readWatchlist() {
   try {
     const em = await readEastmoney();
     if (em.length) return em;
-  } catch (e) {}
+  } catch (e) {
+    /* Continue to the next watchlist source. */
+  }
   // 2) 通达信自选
   try {
     if (fs.existsSync(TDX_FILE)) {
       const txt = fs.readFileSync(TDX_FILE, 'utf8');
-      const lines = txt.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
-      const codes = lines.filter(l => /^\d{6}$/.test(l));
+      const lines = txt
+        .split(/\r?\n/)
+        .map((l) => l.trim())
+        .filter(Boolean);
+      const codes = lines.filter((l) => /^\d{6}$/.test(l));
       if (codes.length) return codes;
     }
-  } catch (e) {}
+  } catch (e) {
+    /* Continue to the manual watchlist source. */
+  }
   // 3) 手动配置
   try {
     const w = JSON.parse(fs.readFileSync(WATCH_FILE, 'utf8'));
     if (Array.isArray(w) && w.length) return w;
-  } catch (e) {}
+  } catch (e) {
+    /* Missing or invalid manual configuration means no symbols. */
+  }
   return [];
 }
 
 // normalize: 6位代码 → 市场前缀
 function marketCode(code) {
-  if (/^920/.test(code)) return 'bj' + code;      // 北交所
-  if (/^123/.test(code)) return 'sz' + code;      // 深市可转债
+  if (/^920/.test(code)) return 'bj' + code; // 北交所
+  if (/^123/.test(code)) return 'sz' + code; // 深市可转债
   if (/^(5|6|9|11|12|13|15)/.test(code)) return 'sh' + code; // 沪市（A股+转债）
   if (/^(0|1|2|3)/.test(code)) return 'sz' + code;
   return 'sh' + code;

@@ -32,7 +32,7 @@ function Get-IconPng($targetPath, $fallbackPath) {
             $bmp.Dispose(); $icon.Dispose()
             return 'icons/' + $safeName + '.png'
         }
-    } catch {}
+    } catch { <# Ignore shortcuts that cannot be resolved. #> }
     return ''
 }
 

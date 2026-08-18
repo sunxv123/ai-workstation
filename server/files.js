@@ -14,12 +14,15 @@ function runPS(script) {
   return new Promise((resolve, reject) => {
     // 前置 chcp 65001 保证中文卷名以 UTF-8 输出
     const full = `[Console]::OutputEncoding = [System.Text.Encoding]::UTF8; chcp 65001 | Out-Null; ` + script;
-    execFile('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', full],
+    execFile(
+      'powershell',
+      ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', full],
       { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, windowsHide: true },
       (err, stdout) => {
         if (err) return reject(err);
         resolve(stdout);
-      });
+      }
+    );
   });
 }
 
@@ -40,9 +43,18 @@ async function getDrives() {
     }
   `;
   const out = await runPS(script);
-  const drives = out.trim().split(/\r?\n/).filter(Boolean).map(s => {
-    try { return JSON.parse(s); } catch { return null; }
-  }).filter(Boolean);
+  const drives = out
+    .trim()
+    .split(/\r?\n/)
+    .filter(Boolean)
+    .map((s) => {
+      try {
+        return JSON.parse(s);
+      } catch {
+        return null;
+      }
+    })
+    .filter(Boolean);
   return drives;
 }
 
@@ -55,15 +67,22 @@ async function listDir(p) {
   }
   if (!resolved || resolved.length < 3) return [];
   let entries;
-  try { entries = fs.readdirSync(resolved, { withFileTypes: true }); }
-  catch { return []; }
+  try {
+    entries = fs.readdirSync(resolved, { withFileTypes: true });
+  } catch {
+    return [];
+  }
   return entries
-    .filter(e => !e.name.startsWith('$'))
-    .map(e => {
+    .filter((e) => !e.name.startsWith('$'))
+    .map((e) => {
       const full = path.join(resolved, e.name);
       let size = null;
       if (e.isFile()) {
-        try { size = fs.statSync(full).size; } catch {}
+        try {
+          size = fs.statSync(full).size;
+        } catch {
+          /* The entry may disappear during enumeration. */
+        }
       }
       return { name: e.name, isDir: e.isDirectory(), size, path: full };
     })
@@ -71,40 +90,51 @@ async function listDir(p) {
 }
 
 /** 递归搜索文件名（限定目录，带超时），返回匹配路径列表 */
-function searchFiles(q, rootDir, limit = 40, timeoutMs = 6000) {
-  return new Promise((resolve) => {
-    const results = [];
-    let done = false;
-    const timer = setTimeout(() => { done = true; resolve(results.slice(0, limit)); }, timeoutMs);
-    const walk = (dir, depth) => {
-      if (done || results.length >= limit || depth > 5) return;
-      let items;
-      try { items = fs.readdirSync(dir, { withFileTypes: true }); }
-      catch { return; }
-      for (const e of items) {
-        if (done || results.length >= limit) break;
-        const name = e.name;
-        if (name.startsWith('$') || name === 'System Volume Information' || name === 'node_modules' || name === '.git') continue;
-        if (name.toLowerCase().includes(q)) {
-          results.push({ name, path: path.join(dir, name), isDir: e.isDirectory() });
-          if (results.length >= limit) break;
-        }
-        if (e.isDirectory() && depth < 5) {
-          try {
-            walk(path.join(dir, name), depth + 1);
-          } catch {}
-        }
+async function searchFiles(q, rootDir, limit = 40, timeoutMs = 6000) {
+  const results = [];
+  const lowerQuery = String(q || '').toLowerCase();
+  let timedOut = false;
+  const timer = setTimeout(() => {
+    timedOut = true;
+  }, timeoutMs);
+
+  async function walk(dir, depth) {
+    if (timedOut || results.length >= limit || depth > 5) return;
+    let entries;
+    try {
+      entries = await fs.promises.readdir(dir, { withFileTypes: true });
+    } catch {
+      return;
+    }
+
+    for (const entry of entries) {
+      if (timedOut || results.length >= limit) break;
+      const name = entry.name;
+      if (name.startsWith('$') || name === 'System Volume Information' || name === 'node_modules' || name === '.git')
+        continue;
+      if (name.toLowerCase().includes(lowerQuery)) {
+        results.push({ name, path: path.join(dir, name), isDir: entry.isDirectory() });
       }
-    };
-    walk(rootDir, 0);
+      if (entry.isDirectory() && depth < 5 && !timedOut && results.length < limit) {
+        await new Promise((resolve) => setImmediate(resolve));
+        await walk(path.join(dir, name), depth + 1);
+      }
+    }
+  }
+
+  try {
+    await walk(rootDir, 0);
+    return results.slice(0, limit);
+  } finally {
     clearTimeout(timer);
-    resolve(results.slice(0, limit));
-  });
+  }
 }
 
 /** 搜索：遍历固定目录 + 所有磁盘根（浅层） */
 async function searchAll(q) {
-  q = String(q || '').trim().toLowerCase();
+  q = String(q || '')
+    .trim()
+    .toLowerCase();
   if (q.length < 1) return [];
   const out = [];
   // 固定目录（深度5）
@@ -125,24 +155,35 @@ async function searchAll(q) {
         out.push(...r);
       }
     }
-  } catch {}
+  } catch {
+    /* Unavailable drives are skipped. */
+  }
   // 去重 + 截断
   const seen = new Set();
-  return out.filter(f => { if (seen.has(f.path)) return false; seen.add(f.path); return true; }).slice(0, 60);
+  return out
+    .filter((f) => {
+      if (seen.has(f.path)) return false;
+      seen.add(f.path);
+      return true;
+    })
+    .slice(0, 60);
 }
 
-function openPath(p) {
+function openPath(p, spawnProcess) {
+  spawnProcess = spawnProcess || spawn;
   return new Promise((resolve, reject) => {
     try {
       // 裸盘符（如 C:）补尾斜杠，explorer.exe 才能识别为磁盘根
       if (/^[a-zA-Z]:$/.test(String(p).trim())) p = p.trim() + '\\';
       // explorer.exe 打开路径：若窗口已存在则复用并聚焦到最前，否则新开窗口
       // 注意：不能用 windowsHide，否则资源管理器窗口也被隐藏
-      const child = spawn('explorer.exe', [p], { detached: true, stdio: 'ignore' });
+      const child = spawnProcess('explorer.exe', [p], { detached: true, stdio: 'ignore' });
       child.on('error', reject);
       child.unref();
       setTimeout(() => resolve({ ok: true }), 200);
-    } catch (e) { reject(e); }
+    } catch (e) {
+      reject(e);
+    }
   });
 }
 
@@ -151,15 +192,22 @@ function getRecentDirs() {
   return new Promise((resolve) => {
     const py = process.env.WORKSTATION_PYTHON || 'python';
     const script = path.join(__dirname, 'read-recent-dirs.py');
-    execFile(py, [script], { encoding: 'utf8', maxBuffer: 8 * 1024 * 1024, windowsHide: true, timeout: 8000 },
+    execFile(
+      py,
+      [script],
+      { encoding: 'utf8', maxBuffer: 8 * 1024 * 1024, windowsHide: true, timeout: 8000 },
       (err, stdout) => {
         if (err) return resolve([]);
-        try { resolve(JSON.parse(stdout)); }
-        catch { resolve([]); }
-      });
+        try {
+          resolve(JSON.parse(stdout));
+        } catch {
+          resolve([]);
+        }
+      }
+    );
   });
 }
 
 const os_homedir = () => process.env.USERPROFILE || '';
 
-module.exports = { getDrives, listDir, searchAll, openPath, getRecentDirs };
+module.exports = { getDrives, listDir, searchFiles, searchAll, openPath, getRecentDirs };

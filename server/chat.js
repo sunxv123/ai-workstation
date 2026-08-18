@@ -4,60 +4,100 @@
  * - POST /api/chat  { messages, providerId?, model? } → 返回 assistant 回复
  * - API Key 按供应商存 data/config.json 的 providers.<id>.apiKey（claude 可回退 ANTHROPIC_API_KEY）
  */
-const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 
 const { PROVIDERS, listModels: providersListModels } = require('./providers');
+const store = require('./lib/store');
 
-const DATA_DIR = path.join(__dirname, '..', 'data');
+const DATA_DIR = process.env.WORKSTATION_DATA_DIR || path.join(__dirname, '..', 'data');
 const CONFIG_FILE = path.join(DATA_DIR, 'config.json');
 const HISTORY_FILE = path.join(DATA_DIR, 'chat-history.json');
+const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 
-function readJson(file, fallback) {
-  try { return JSON.parse(fs.readFileSync(file, 'utf8')); }
-  catch { return fallback; }
-}
-function writeJson(file, data) {
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, JSON.stringify(data, null, 2), 'utf8');
+function isValidConfigSegment(value) {
+  const segment = String(value || '');
+  return /^[a-zA-Z0-9_-]+$/.test(segment) && !FORBIDDEN_KEYS.has(segment);
 }
 
-/* ---------- API Key 加密存储（AES-256-CBC） ----------
- * 设置环境变量 AES_SECRET 后，data/config.json 中的 apiKey 用 AES-256 加密保存，
- * 格式为 "enc:<iv base64>:<ciphertext base64>"，明文不出现在磁盘。
+/* ---------- API Key 加密存储（AES-256-GCM） ----------
+ * 设置环境变量 AES_SECRET 后，data/config.json 中的 apiKey 用认证加密保存，
+ * 格式为 "gcm:<iv base64>:<tag base64>:<ciphertext base64>"。
  * 未设置 AES_SECRET 时回退明文存储，保证向后兼容（旧配置可直接读取）。
  */
-function aesKey() {
+const GCM_PREFIX = 'gcm:';
+const GCM_SALT = Buffer.from('ai-workstation-static-salt-v2', 'utf8');
+let cachedSecret = null;
+let cachedGcmKey = null;
+
+function configuredSecret() {
+  return String(process.env.AES_SECRET || '').trim();
+}
+
+function gcmKey() {
+  const secret = configuredSecret();
+  if (!secret) return null;
+  if (secret !== cachedSecret) {
+    cachedSecret = secret;
+    cachedGcmKey = crypto.scryptSync(secret, GCM_SALT, 32);
+  }
+  return cachedGcmKey;
+}
+
+function legacyKey() {
   const secret = String(process.env.AES_SECRET || '').trim();
   if (!secret) return null;
   return crypto.createHash('sha256').update(secret, 'utf8').digest();
 }
+
 function encryptKey(plain) {
-  const key = aesKey();
+  const key = gcmKey();
   if (!key || !plain) return plain;
-  const iv = crypto.randomBytes(16);
-  const cipher = crypto.createCipheriv('aes-256-cbc', key, iv);
-  const ct = Buffer.concat([cipher.update(String(plain), 'utf8'), cipher.final()]);
-  return 'enc:' + iv.toString('base64') + ':' + ct.toString('base64');
+  const iv = crypto.randomBytes(12);
+  const cipher = crypto.createCipheriv('aes-256-gcm', key, iv);
+  const ciphertext = Buffer.concat([cipher.update(String(plain), 'utf8'), cipher.final()]);
+  const tag = cipher.getAuthTag();
+  return GCM_PREFIX + [iv, tag, ciphertext].map((value) => value.toString('base64')).join(':');
 }
+
 function decryptKey(stored) {
-  if (!stored || typeof stored !== 'string' || !stored.startsWith('enc:')) return stored;
-  const key = aesKey();
-  if (!key) return stored; // 无法解密，原样返回（配置为明文时由调用方处理）
-  try {
-    const parts = stored.split(':');
-    if (parts.length < 3) return stored;
-    const iv = Buffer.from(parts[1], 'base64');
-    const ct = Buffer.from(parts.slice(2).join(':'), 'base64');
-    const decipher = crypto.createDecipheriv('aes-256-cbc', key, iv);
-    return Buffer.concat([decipher.update(ct), decipher.final()]).toString('utf8');
-  } catch { return ''; } // 解密失败（密钥变了等）按未配置处理
+  if (!stored || typeof stored !== 'string') return stored;
+  if (stored.startsWith(GCM_PREFIX)) {
+    const key = gcmKey();
+    if (!key) return stored;
+    try {
+      const [ivText, tagText, ciphertextText] = stored.slice(GCM_PREFIX.length).split(':');
+      const iv = Buffer.from(ivText, 'base64');
+      const tag = Buffer.from(tagText, 'base64');
+      if (iv.length !== 12 || tag.length !== 16 || ciphertextText === undefined) return '';
+      const decipher = crypto.createDecipheriv('aes-256-gcm', key, iv);
+      decipher.setAuthTag(tag);
+      const ciphertext = Buffer.from(ciphertextText, 'base64');
+      return Buffer.concat([decipher.update(ciphertext), decipher.final()]).toString('utf8');
+    } catch {
+      return '';
+    }
+  }
+  if (stored.startsWith('enc:')) {
+    const key = legacyKey();
+    if (!key) return stored;
+    try {
+      const parts = stored.split(':');
+      if (parts.length < 3) return stored;
+      const iv = Buffer.from(parts[1], 'base64');
+      const ciphertext = Buffer.from(parts.slice(2).join(':'), 'base64');
+      const decipher = crypto.createDecipheriv('aes-256-cbc', key, iv);
+      return Buffer.concat([decipher.update(ciphertext), decipher.final()]).toString('utf8');
+    } catch {
+      return '';
+    }
+  }
+  return stored;
 }
 
 /** 读取配置并迁移旧字段：顶层 apiKey（sk-ant-…）→ providers.claude.apiKey；"ollama" 等无效值忽略 */
 function loadConfig() {
-  const raw = readJson(CONFIG_FILE, {});
+  const raw = store.readJson(CONFIG_FILE, {});
   const cfg = {
     providers: {},
     currentProvider: 'claude',
@@ -79,39 +119,54 @@ function loadConfig() {
   if (raw.currentProvider) cfg.currentProvider = raw.currentProvider;
   if (raw.currentModel) cfg.currentModel = raw.currentModel;
   // 校验 currentProvider 是否在注册表内，否则回退 claude
-  if (!PROVIDERS.some(p => p.id === cfg.currentProvider)) cfg.currentProvider = 'claude';
+  if (!PROVIDERS.some((p) => p.id === cfg.currentProvider)) cfg.currentProvider = 'claude';
   return cfg;
 }
 
 /** 合并写配置：updates 支持点路径（如 'providers.qwen.apiKey'），保留未知字段，不覆盖其它供应商 key */
 function saveConfig(updates) {
-  const cfg = readJson(CONFIG_FILE, {});
-  for (const key of Object.keys(updates || {})) {
-    const parts = key.split('.');
-    let obj = cfg;
-    for (let i = 0; i < parts.length - 1; i++) {
-      if (typeof obj[parts[i]] !== 'object' || obj[parts[i]] === null) obj[parts[i]] = {};
-      obj = obj[parts[i]];
+  const keys = Object.keys(updates || {});
+  const paths = keys.map((key) => ({ key, parts: key.split('.') }));
+  for (const { key, parts } of paths) {
+    if (parts.some((part) => !isValidConfigSegment(part))) {
+      throw new Error('invalid config key: ' + key);
     }
-    let value = updates[key];
-    if (parts[parts.length - 1] === 'apiKey') value = encryptKey(value);
-    obj[parts[parts.length - 1]] = value;
   }
-  writeJson(CONFIG_FILE, cfg);
+
+  store.updateJsonSync(
+    CONFIG_FILE,
+    (cfg) => {
+      for (const { key, parts } of paths) {
+        let obj = cfg;
+        for (let i = 0; i < parts.length - 1; i++) {
+          if (typeof obj[parts[i]] !== 'object' || obj[parts[i]] === null) obj[parts[i]] = {};
+          obj = obj[parts[i]];
+        }
+        let value = updates[key];
+        if (parts[parts.length - 1] === 'apiKey') value = encryptKey(value);
+        obj[parts[parts.length - 1]] = value;
+      }
+      return cfg;
+    },
+    {}
+  );
   return loadConfig();
 }
 
 function getProvider(id) {
-  return PROVIDERS.find(p => p.id === id) || null;
+  return PROVIDERS.find((p) => p.id === id) || null;
 }
 function getProviders() {
   // 返回给前端：不含 apiKey；支持 config 里持久化的模型覆盖
   const cfg = loadConfig();
-  return PROVIDERS.map(p => ({
-    id: p.id, name: p.name, label: p.label,
-    models: (cfg.providers?.[p.id]?.models && Array.isArray(cfg.providers[p.id].models) && cfg.providers[p.id].models.length)
-      ? cfg.providers[p.id].models
-      : p.models
+  return PROVIDERS.map((p) => ({
+    id: p.id,
+    name: p.name,
+    label: p.label,
+    models:
+      cfg.providers?.[p.id]?.models && Array.isArray(cfg.providers[p.id].models) && cfg.providers[p.id].models.length
+        ? cfg.providers[p.id].models
+        : p.models
   }));
 }
 
@@ -166,24 +221,47 @@ async function chat(messages, opts = {}) {
       });
       if (!res.ok) {
         let detail = '';
-        try { detail = await res.text(); } catch {}
+        try {
+          detail = await res.text();
+        } catch {
+          /* Some providers return an unreadable error body. */
+        }
         throw new Error(`HTTP ${res.status}: ${detail.slice(0, 300)}`);
       }
       return provider.parseResponse(await res.json());
-    } catch (e) { lastErr = e; }
+    } catch (e) {
+      lastErr = e;
+    }
   }
   throw new Error(provider.label + ' 请求失败: ' + (lastErr.message || lastErr));
 }
 
 /** 读写对话历史（最近 N 条） */
 function getHistory(limit = 50) {
-  const h = readJson(HISTORY_FILE, []);
+  const h = store.readJson(HISTORY_FILE, []);
   return h.slice(-limit);
 }
 function pushHistory(msg) {
-  const h = readJson(HISTORY_FILE, []);
-  h.push({ ...msg, ts: new Date().toISOString() });
-  writeJson(HISTORY_FILE, h.slice(-200));
+  store.updateJsonSync(
+    HISTORY_FILE,
+    (history) => {
+      history.push({ ...msg, ts: new Date().toISOString() });
+      return history.slice(-200);
+    },
+    []
+  );
 }
 
-module.exports = { chat, getProvider, getProviders, loadConfig, saveConfig, getActiveKey, getApiKeyFor, listModels, getHistory, pushHistory };
+module.exports = {
+  chat,
+  getProvider,
+  getProviders,
+  loadConfig,
+  saveConfig,
+  isValidConfigSegment,
+  getActiveKey,
+  getApiKeyFor,
+  listModels,
+  getHistory,
+  pushHistory
+};

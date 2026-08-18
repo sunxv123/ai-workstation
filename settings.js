@@ -7,6 +7,7 @@
 const fs = require('fs');
 const path = require('path');
 const bcrypt = require('bcryptjs');
+const { checkAuth, ensureToken } = require('./server/lib/auth');
 
 /**
  * 画布（/admin）访问鉴权中间件，浏览器 Basic Auth 弹窗登录。
@@ -20,11 +21,21 @@ const ENV_CANVAS_HASH = process.env.NR_ADMIN_PASS ? bcrypt.hashSync(process.env.
 const CANVAS_AUTH_FILE = path.join(__dirname, 'data', 'canvas-auth.json');
 
 function canvasAuthMiddleware(req, res, next) {
+  const pathname = new URL(req.url || '/', 'http://localhost').pathname;
+  const isWorkflowAdapterRequest = /^\/(?:admin\/)?(?:inject\/|flows(?:\/|$))/.test(pathname);
+  const hasApiToken = Object.prototype.hasOwnProperty.call(req.headers || {}, 'x-api-token');
+  if (isWorkflowAdapterRequest && hasApiToken) {
+    if (checkAuth(req, res, { envFallback: '' })) return next();
+    return;
+  }
+
   let creds = null;
   try {
     const c = JSON.parse(fs.readFileSync(CANVAS_AUTH_FILE, 'utf8'));
     if (c && c.username && c.passwordHash) creds = c;
-  } catch { /* 文件不存在或损坏时回退环境变量 */ }
+  } catch {
+    /* 文件不存在或损坏时回退环境变量 */
+  }
   if (!creds && ENV_CANVAS_HASH) creds = { username: ENV_CANVAS_USER, passwordHash: ENV_CANVAS_HASH };
   if (!creds) return next();
 
@@ -48,12 +59,17 @@ module.exports = {
   flowFilePretty: true,
   userDir: __dirname,
   httpAdminRoot: '/admin',
-  httpStatic: __dirname + '/public',
+  httpStatic: path.join(__dirname, 'public'),
   disableEditor: false,
   // 仅本机监听，防止局域网访问画布和首页
   uiHost: '127.0.0.1',
   // 画布鉴权（见文件头部说明）：界面可改密码且立即生效
   httpAdminMiddleware: canvasAuthMiddleware,
+  // Function 节点通过 global.get('workstationApiToken') 注入 API 请求头。
+  // Source: https://nodered.org/docs/user-guide/writing-functions#storing-data
+  functionGlobalContext: {
+    workstationApiToken: ensureToken()
+  },
   logging: {
     console: {
       level: 'info',

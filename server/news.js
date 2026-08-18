@@ -20,36 +20,56 @@ function loadSources() {
   try {
     const s = JSON.parse(fs.readFileSync(SOURCES_FILE, 'utf8'));
     if (Array.isArray(s) && s.length) return s;
-  } catch (e) {}
+  } catch (e) {
+    /* Missing or invalid custom sources fall back to defaults. */
+  }
   return DEFAULT_SOURCES;
 }
 
-async function fetchNews() {
-  const sources = loadSources().slice(0, 6);
-  const items = [];
-  for (const src of sources) {
+function createNewsService(dependencies = {}) {
+  const fetchImpl = dependencies.fetchImpl || fetch;
+  const getSources = dependencies.loadSources || loadSources;
+  const now = dependencies.now || Date.now;
+  const ttlMs = dependencies.ttlMs === undefined ? 300000 : dependencies.ttlMs;
+  let cachedNews = null;
+  let cachedAt = 0;
+
+  async function fetchOneSource(src) {
     try {
-      const url = src.rss.startsWith('http') && src.rss.includes('rss2json')
-        ? src.rss
-        : `https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(src.rss)}`;
-      const res = await fetch(url, { signal: AbortSignal.timeout(8000) });
+      const url =
+        src.rss.startsWith('http') && src.rss.includes('rss2json')
+          ? src.rss
+          : `https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(src.rss)}`;
+      const res = await fetchImpl(url, { signal: AbortSignal.timeout(8000) });
       const data = await res.json();
       const feedItems = (data.items || []).slice(0, 5);
-      for (const it of feedItems) {
-        items.push({
-          cat: src.name,
-          title: it.title,
-          link: it.link,
-          date: it.pubDate,
-          source: it.author || data.feed?.title || src.name
-        });
-      }
-    } catch (e) {
-      // skip failing source
+      return feedItems.map((item) => ({
+        cat: src.name,
+        title: item.title,
+        link: item.link,
+        date: item.pubDate,
+        source: item.author || data.feed?.title || src.name
+      }));
+    } catch {
+      return [];
     }
   }
-  // 按日期倒序，取前 30
-  return items.sort((a, b) => (new Date(b.date || 0)) - (new Date(a.date || 0))).slice(0, 30);
+
+  async function fetchNews() {
+    const currentTime = now();
+    if (cachedNews !== null && currentTime - cachedAt < ttlMs) return cachedNews;
+
+    const sources = getSources().slice(0, 6);
+    const settled = await Promise.allSettled(sources.map(fetchOneSource));
+    const items = settled.flatMap((result) => (result.status === 'fulfilled' ? result.value : []));
+    cachedNews = items.sort((a, b) => new Date(b.date || 0) - new Date(a.date || 0)).slice(0, 30);
+    cachedAt = now();
+    return cachedNews;
+  }
+
+  return { fetchNews };
 }
 
-module.exports = { fetchNews };
+const newsService = createNewsService();
+
+module.exports = { createNewsService, fetchNews: newsService.fetchNews };

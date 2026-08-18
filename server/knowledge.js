@@ -12,7 +12,11 @@ function listDocFiles() {
   const out = [];
   function walk(dir) {
     let entries = [];
-    try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch (e) { return; }
+    try {
+      entries = fs.readdirSync(dir, { withFileTypes: true });
+    } catch (e) {
+      return;
+    }
     for (const ent of entries) {
       if (ent.name.startsWith('.')) continue;
       const full = path.join(dir, ent.name);
@@ -30,8 +34,15 @@ function pick(daySeed) {
   const idx = Math.abs(daySeed) % files.length;
   const file = files[idx];
   let text = '';
-  try { text = fs.readFileSync(file, 'utf8'); } catch (e) { return { error: '读取失败' }; }
-  text = text.replace(/^#{1,6}\s*/gm, '').trim().replace(/\s+/g, ' ');
+  try {
+    text = fs.readFileSync(file, 'utf8');
+  } catch (e) {
+    return { error: '读取失败' };
+  }
+  text = text
+    .replace(/^#{1,6}\s*/gm, '')
+    .trim()
+    .replace(/\s+/g, ' ');
   return {
     file: path.relative(KB_ROOT, file),
     title: path.basename(file, path.extname(file)),

@@ -10,9 +10,14 @@
   const glow = document.createElement('div');
   glow.className = 'mouse-glow';
   vignette.appendChild(glow);
-  let gx = window.innerWidth / 2, gy = window.innerHeight / 3;
-  let tx = gx, ty = gy;
-  window.addEventListener('mousemove', e => { tx = e.clientX; ty = e.clientY; });
+  let gx = window.innerWidth / 2,
+    gy = window.innerHeight / 3;
+  let tx = gx,
+    ty = gy;
+  window.addEventListener('mousemove', (e) => {
+    tx = e.clientX;
+    ty = e.clientY;
+  });
   (function follow() {
     gx += (tx - gx) * 0.06;
     gy += (ty - gy) * 0.06;
@@ -27,7 +32,7 @@
   if (!layer) return;
   const COLORS = ['#3b82f6', '#2563eb', '#93c5fd', '#1d4ed8'];
   // 数量按面积比例，保证不同分辨率下密度一致
-  const count = Math.floor(window.innerWidth * window.innerHeight / 6500);
+  const count = Math.floor((window.innerWidth * window.innerHeight) / 6500);
   const frag = document.createDocumentFragment();
   for (let i = 0; i < count; i++) {
     const s = document.createElement('i');
@@ -66,14 +71,25 @@
 
   const tl = gsap.timeline({ defaults: { ease: 'power3.out' } });
   tl.to('.boot-title-char', {
-      opacity: 1, y: 0, duration: 0.35, stagger: 0.05, ease: 'back.out(1.6)'
-    })
+    opacity: 1,
+    y: 0,
+    duration: 0.35,
+    stagger: 0.05,
+    ease: 'back.out(1.6)'
+  })
     .to('.boot-sub', { opacity: 1, y: 0, duration: 0.3 }, '-=0.15')
     .to('.boot-veil', { opacity: 0, duration: 0.35, ease: 'power2.inOut' }, '+=0.15')
     .set('.boot-veil', { display: 'none' })
-    .from(['.marquee', '.cockpit', '.stage', '.statusbar', '.disk-strip'], {
-      opacity: 0, y: 14, duration: 0.4, stagger: 0.05
-    }, '-=0.1');
+    .from(
+      ['.marquee', '.cockpit', '.stage', '.statusbar', '.disk-strip'],
+      {
+        opacity: 0,
+        y: 14,
+        duration: 0.4,
+        stagger: 0.05
+      },
+      '-=0.1'
+    );
 })();
 
 /* ---------- 动态光晕跟随光标（GSAP 快速 setter，延时平滑） ---------- */
@@ -82,28 +98,45 @@
   if (!el || typeof gsap === 'undefined') return;
   const setX = gsap.quickSetter(el, 'x', 'px');
   const setY = gsap.quickSetter(el, 'y', 'px');
-  let tx = window.innerWidth / 2, ty = window.innerHeight / 3;
-  let cx = tx, cy = ty;
-  let raf = null, started = false;
+  let tx = window.innerWidth / 2,
+    ty = window.innerHeight / 3;
+  let cx = tx,
+    cy = ty;
+  let raf = null,
+    started = false;
   function step() {
     // 柔性质点跟随：始终向目标移动剩余距离的 12%
     cx += (tx - cx) * 0.12;
     cy += (ty - cy) * 0.12;
-    setX(cx); setY(cy);
+    setX(cx);
+    setY(cy);
     const settled = Math.abs(tx - cx) < 1 && Math.abs(ty - cy) < 1;
-    if (!started && settled) { cancelAnimationFrame(raf); raf = null; return; }
+    if (!started && settled) {
+      cancelAnimationFrame(raf);
+      raf = null;
+      return;
+    }
     raf = requestAnimationFrame(step);
   }
-  window.addEventListener('mousemove', (e) => {
-    tx = e.clientX; ty = e.clientY;
-    if (!started) {
-      started = true;
-      cx = tx; cy = ty; // 首次直接落位，避免从角落甩过来
-      el.classList.add('on');
-      raf = requestAnimationFrame(step);
-    }
-  }, { passive: true });
-  window.addEventListener('mouseleave', () => { el.classList.remove('on'); started = false; });
+  window.addEventListener(
+    'mousemove',
+    (e) => {
+      tx = e.clientX;
+      ty = e.clientY;
+      if (!started) {
+        started = true;
+        cx = tx;
+        cy = ty; // 首次直接落位，避免从角落甩过来
+        el.classList.add('on');
+        raf = requestAnimationFrame(step);
+      }
+    },
+    { passive: true }
+  );
+  window.addEventListener('mouseleave', () => {
+    el.classList.remove('on');
+    started = false;
+  });
 })();
 
 /* ---------- 时间与问候 ---------- */
@@ -116,51 +149,58 @@ function updateGreeting() {
   else if (h < 12) greet = '上午好';
   else if (h < 14) greet = '中午好';
   else if (h < 18) greet = '下午好';
-  const weekday = ['日','一','二','三','四','五','六'][now.getDay()];
+  const weekday = ['日', '一', '二', '三', '四', '五', '六'][now.getDay()];
   const g = document.getElementById('greeting');
   if (g) g.textContent = `${greet}，老板`;
   const clock = document.getElementById('clock');
-  if (clock) clock.textContent = `${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`;
+  if (clock)
+    clock.textContent = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
   const date = document.getElementById('date');
-  if (date) date.textContent = `${now.getMonth()+1}月${now.getDate()}日 周${weekday}`;
+  if (date) date.textContent = `${now.getMonth() + 1}月${now.getDate()}日 周${weekday}`;
   setTimeout(updateGreeting, 30000);
 }
 const API_BASE = 'http://localhost:1999';
 const API = {
-  apps: () => fetch(`${API_BASE}/api/apps`).then(r => r.json()),
-  launch: (name) => fetch(`${API_BASE}/api/launch`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ name })
-  }).then(r => r.json()),
-  stock: () => fetch(`${API_BASE}/api/stock`).then(r => r.json()),
-  news: () => fetch(`${API_BASE}/api/news`).then(r => r.json()),
-  knowledge: () => fetch(`${API_BASE}/api/knowledge`).then(r => r.json()),
-  suggestions: () => fetch(`${API_BASE}/api/suggestions`).then(r => r.json()),
-  approveSuggestion: (id) => fetch(`${API_BASE}/api/suggestions/${id}/approve`, { method: 'POST' }).then(r => r.json()),
-  scan: () => fetch(`${API_BASE}/api/scan`, { method: 'POST' }).then(r => r.json()),
-  saveWatchlist: (codes) => fetch(`${API_BASE}/api/watchlist`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ codes })
-  }).then(r => r.json()),
-  chatConfig: () => fetch(`${API_BASE}/api/chat/config`).then(r => r.json()),
-  saveChatConfig: (payload) => fetch(`${API_BASE}/api/chat/config`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload)
-  }).then(r => r.json()),
-  chatModels: (providerId) => fetch(`${API_BASE}/api/chat/models`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ providerId })
-  }).then(r => r.json()),
-  canvasAuthStatus: () => fetch(`${API_BASE}/api/canvas-auth`).then(r => r.json()),
-  saveCanvasAuth: (payload) => fetch(`${API_BASE}/api/canvas-auth`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload)
-  }).then(r => r.json())
+  apps: () => fetch(`${API_BASE}/api/apps`).then((r) => r.json()),
+  launch: (name) =>
+    fetch(`${API_BASE}/api/launch`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name })
+    }).then((r) => r.json()),
+  stock: () => fetch(`${API_BASE}/api/stock`).then((r) => r.json()),
+  news: () => fetch(`${API_BASE}/api/news`).then((r) => r.json()),
+  knowledge: () => fetch(`${API_BASE}/api/knowledge`).then((r) => r.json()),
+  suggestions: () => fetch(`${API_BASE}/api/suggestions`).then((r) => r.json()),
+  approveSuggestion: (id) =>
+    fetch(`${API_BASE}/api/suggestions/${id}/approve`, { method: 'POST' }).then((r) => r.json()),
+  scan: () => fetch(`${API_BASE}/api/scan`, { method: 'POST' }).then((r) => r.json()),
+  saveWatchlist: (codes) =>
+    fetch(`${API_BASE}/api/watchlist`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ codes })
+    }).then((r) => r.json()),
+  chatConfig: () => fetch(`${API_BASE}/api/chat/config`).then((r) => r.json()),
+  saveChatConfig: (payload) =>
+    fetch(`${API_BASE}/api/chat/config`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    }).then((r) => r.json()),
+  chatModels: (providerId) =>
+    fetch(`${API_BASE}/api/chat/models`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ providerId })
+    }).then((r) => r.json()),
+  canvasAuthStatus: () => fetch(`${API_BASE}/api/canvas-auth`).then((r) => r.json()),
+  saveCanvasAuth: (payload) =>
+    fetch(`${API_BASE}/api/canvas-auth`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    }).then((r) => r.json())
 };
 
 let appData = { apps: [], habits: [] };
@@ -169,14 +209,37 @@ let newsData = [];
 /* ---------- 应用启动器（LineSidebar 竖列） ---------- */
 function getAppIcon(name) {
   const map = {
-    '微信': '💬', 'WeChat': '💬', 'AutoCAD': '📐', 'CAD': '📐',
-    'EPLAN': '⚡', 'eplan': '⚡', 'Photoshop': '🎨', '剪映': '🎬',
-    '剪映专业版': '🎬', 'Edge': '🌐', 'Claude': '🧩', 'Kimi': '🔎',
-    'Excel': '📊', 'Word': '📄', 'WPS': '📄', 'Python': '🐍',
-    'Docker': '🐳', 'GitHub': '🐙', '百度网盘': '☁️', '夸克': '🚀',
-    'EV录屏': '📹', 'Ollama': '🧠', 'Visual Studio Code': '💻', 'VS Code': '💻',
-    '东方财富': '📈', '同花顺': '📈', 'pdfFactory': '📃', 'WPS Office': '📃',
-    '文件管理器': '🗂', 'CC Switch': '🎛', 'Steam': '🎮'
+    微信: '💬',
+    WeChat: '💬',
+    AutoCAD: '📐',
+    CAD: '📐',
+    EPLAN: '⚡',
+    eplan: '⚡',
+    Photoshop: '🎨',
+    剪映: '🎬',
+    剪映专业版: '🎬',
+    Edge: '🌐',
+    Claude: '🧩',
+    Kimi: '🔎',
+    Excel: '📊',
+    Word: '📄',
+    WPS: '📄',
+    Python: '🐍',
+    Docker: '🐳',
+    GitHub: '🐙',
+    百度网盘: '☁️',
+    夸克: '🚀',
+    EV录屏: '📹',
+    Ollama: '🧠',
+    'Visual Studio Code': '💻',
+    'VS Code': '💻',
+    东方财富: '📈',
+    同花顺: '📈',
+    pdfFactory: '📃',
+    'WPS Office': '📃',
+    文件管理器: '🗂',
+    'CC Switch': '🎛',
+    Steam: '🎮'
   };
   for (const k in map) if (name.includes(k)) return map[k];
   return '📦';
@@ -184,7 +247,8 @@ function getAppIcon(name) {
 
 function appIconHtml(app) {
   // 真实图标优先（走 API 服务 1999），缺失回退 emoji
-  if (app.icon) return `<img class="app-img" src="${API_BASE}/icons/${app.icon.split('/').pop()}" alt="" loading="lazy" onerror="this.style.display='none'">`;
+  if (app.icon)
+    return `<img class="app-img" src="${API_BASE}/icons/${app.icon.split('/').pop()}" alt="" loading="lazy" onerror="this.style.display='none'">`;
   return getAppIcon(app.name);
 }
 
@@ -196,7 +260,7 @@ function renderApps() {
   const list = appData.apps;
   // 排序：习惯次数高的在前
   const habitMap = {};
-  (appData.habits || []).forEach(h => habitMap[h.name] = h.count);
+  (appData.habits || []).forEach((h) => (habitMap[h.name] = h.count));
   const sorted = [...list].sort((a, b) => (habitMap[b.name] || 0) - (habitMap[a.name] || 0));
   renderAppSidebar(wrap, sorted, habitMap);
 }
@@ -237,7 +301,7 @@ function renderAppSidebar(container, apps, habitMap) {
       <span class="line-sidebar__label">
         <span class="line-sidebar__icon">${appIconHtml(app)}</span>
         <span class="line-sidebar__text">${app.name}</span>
-        ${(habitMap[app.name] || 0) ? `<span class="line-sidebar__count">${habitMap[app.name]}</span>` : ''}
+        ${habitMap[app.name] || 0 ? `<span class="line-sidebar__count">${habitMap[app.name]}</span>` : ''}
       </span>`;
     li.addEventListener('click', () => {
       activeIndex = index;
@@ -255,7 +319,7 @@ function renderAppSidebar(container, apps, habitMap) {
   }
 
   // rAF 指数平滑逼近 --effect
-  const FALLOFF = p => p * p * (3 - 2 * p); // smooth
+  const FALLOFF = (p) => p * p * (3 - 2 * p); // smooth
   function runFrame(now) {
     const dt = Math.min((now - last) / 1000, 0.05);
     last = now;
@@ -307,10 +371,10 @@ function renderAppSidebar(container, apps, habitMap) {
 
 function filterApps(q) {
   const wrap = document.getElementById('appGrid');
-  const list = appData.apps.filter(a => a.name.toLowerCase().includes(q.toLowerCase()));
+  const list = appData.apps.filter((a) => a.name.toLowerCase().includes(q.toLowerCase()));
   if (appSidebar) appSidebar.dispose();
   const habitMap = {};
-  (appData.habits || []).forEach(h => habitMap[h.name] = h.count);
+  (appData.habits || []).forEach((h) => (habitMap[h.name] = h.count));
   renderAppSidebar(wrap, list, habitMap);
   if (!list.length) wrap.innerHTML = '<div class="stock-empty" style="padding:18px">未找到匹配应用</div>';
 }
@@ -335,11 +399,13 @@ async function rescanDesktop() {
 /* ---------- 今日待办 ---------- */
 async function loadTodos() {
   try {
-    const res = await fetch(`${API_BASE}/api/todos`).then(r => r.json());
+    const res = await fetch(`${API_BASE}/api/todos`).then((r) => r.json());
     renderTodos(res.todos || []);
     renderMiniTodos(res.todos || []);
     updateTodoGauge(res.todos || []);
-  } catch { /* 静默 */ }
+  } catch {
+    /* 静默 */
+  }
 }
 
 /* ---------- 勿扰/专注模式 ---------- */
@@ -363,14 +429,14 @@ function toggleFocusMode(on) {
    ============================================ */
 function createChromaGrid(container, opts = {}) {
   const {
-    items = [],            // [{title, subtitle, price, change, borderColor, gradient, onClick}]
+    items = [], // [{title, subtitle, price, change, borderColor, gradient, onClick}]
     radius = 300,
     columns = 3,
     damping = 0.45,
     fadeOut = 0.6,
     ease = 'power3.out',
     onCardClick = null,
-    hiddenItems = [],      // 折叠的卡片（点"展开"后追加）
+    hiddenItems = [], // 折叠的卡片（点"展开"后追加）
     onExpand = null
   } = opts;
   if (typeof gsap === 'undefined') return null;
@@ -382,7 +448,8 @@ function createChromaGrid(container, opts = {}) {
   container.appendChild(root);
 
   const pos = { x: 0, y: 0 };
-  let setX = null, setY = null;
+  const setX = null,
+    setY = null;
 
   function makeCard(item) {
     const card = document.createElement('article');
@@ -400,8 +467,8 @@ function createChromaGrid(container, opts = {}) {
       </footer>`;
     card.addEventListener('mousemove', (e) => {
       const rect = card.getBoundingClientRect();
-      card.style.setProperty('--mouse-x', (e.clientX - rect.left) + 'px');
-      card.style.setProperty('--mouse-y', (e.clientY - rect.top) + 'px');
+      card.style.setProperty('--mouse-x', e.clientX - rect.left + 'px');
+      card.style.setProperty('--mouse-y', e.clientY - rect.top + 'px');
     });
     card.addEventListener('click', () => {
       if (item.onClick) item.onClick(item);
@@ -412,12 +479,21 @@ function createChromaGrid(container, opts = {}) {
 
   // 显示卡片
   const cardsEl = [];
-  items.forEach(item => { const c = makeCard(item); root.appendChild(c); cardsEl.push(c); });
+  items.forEach((item) => {
+    const c = makeCard(item);
+    root.appendChild(c);
+    cardsEl.push(c);
+  });
 
   // 折叠卡片（隐藏）
   const hiddenEl = [];
   if (hiddenItems.length) {
-    hiddenItems.forEach(item => { const c = makeCard(item); c.classList.add('chroma-hidden'); root.appendChild(c); hiddenEl.push(c); });
+    hiddenItems.forEach((item) => {
+      const c = makeCard(item);
+      c.classList.add('chroma-hidden');
+      root.appendChild(c);
+      hiddenEl.push(c);
+    });
     // 展开/收起切换按钮
     const more = document.createElement('div');
     more.className = 'chroma-more';
@@ -428,7 +504,7 @@ function createChromaGrid(container, opts = {}) {
     updateLabel();
     more.addEventListener('click', () => {
       expanded = !expanded;
-      hiddenEl.forEach(c => c.classList.toggle('chroma-hidden', !expanded));
+      hiddenEl.forEach((c) => c.classList.toggle('chroma-hidden', !expanded));
       updateLabel();
       if (onExpand) onExpand(expanded);
     });
@@ -466,7 +542,10 @@ async function loadStock() {
   }
   document.getElementById('stockStatus').textContent = `${data.quotes.length} 只`;
   // 清掉旧的实例
-  if (window.__stockChromaGrid) { window.__stockChromaGrid.dispose(); window.__stockChromaGrid = null; }
+  if (window.__stockChromaGrid) {
+    window.__stockChromaGrid.dispose();
+    window.__stockChromaGrid = null;
+  }
   list.innerHTML = '';
   // 简单静态行情列表（无特效组件）
   const shown = data.quotes.slice(0, 3);
@@ -482,8 +561,11 @@ async function loadStock() {
       <span class="sri-pct ${cls}">${sign}${pct}</span>
     </div>`;
   };
-  list.innerHTML = shown.map(renderRow).join('') +
-    (hidden.length ? `<div class="stock-more" onclick="this.nextElementSibling.classList.toggle('hidden');this.textContent=this.textContent.includes('展开')?'收起 ▴':'展开其余 ${hidden.length} 只 ▾'"><span class="cg-more-text">展开其余 ${hidden.length} 只 ▾</span></div><div class="stock-rest hidden">${hidden.map(renderRow).join('')}</div>` : '');
+  list.innerHTML =
+    shown.map(renderRow).join('') +
+    (hidden.length
+      ? `<div class="stock-more" onclick="this.nextElementSibling.classList.toggle('hidden');this.textContent=this.textContent.includes('展开')?'收起 ▴':'展开其余 ${hidden.length} 只 ▾'"><span class="cg-more-text">展开其余 ${hidden.length} 只 ▾</span></div><div class="stock-rest hidden">${hidden.map(renderRow).join('')}</div>`
+      : '');
 }
 
 /* ---------- 资讯跑马灯（logoloop 驱动） ---------- */
@@ -491,9 +573,12 @@ function renderTicker() {
   const mount = document.getElementById('tickerMount');
   if (!mount || typeof window.__createLogoLoop !== 'function') return;
   const items = (newsData || []).slice(0, 14);
-  if (!items.length) { mount.innerHTML = '<span style="color:#5a6575;padding:0 12px;font-size:12px;">暂无资讯</span>'; return; }
+  if (!items.length) {
+    mount.innerHTML = '<span style="color:#5a6575;padding:0 12px;font-size:12px;">暂无资讯</span>';
+    return;
+  }
   const loop = window.__createLogoLoop({
-    items: items.map(n => ({
+    items: items.map((n) => ({
       label: n.title,
       html: `<span class="t-cat">${n.cat}</span>${n.title}`,
       cat: n.cat
@@ -520,7 +605,10 @@ async function shutdownWorkstation() {
   if (!confirm('确定关闭工作台？\n将结束后台的 Node-RED 和 API 服务。')) return;
   try {
     const r = await fetch(`${API_BASE}/api/shutdown`, { method: 'POST' });
-    if (!r.ok) { toast('关闭失败：' + r.status, 'error'); return; }
+    if (!r.ok) {
+      toast('关闭失败：' + r.status, 'error');
+      return;
+    }
     toast('已关闭，正在退出…');
     setTimeout(() => window.close(), 1200);
   } catch (e) {
@@ -528,11 +616,19 @@ async function shutdownWorkstation() {
     setTimeout(() => window.close(), 200);
   }
 }
-function closeWatchlist() { document.getElementById('watchlistModal').classList.remove('show'); }
+function closeWatchlist() {
+  document.getElementById('watchlistModal').classList.remove('show');
+}
 async function saveWatchlist() {
   const raw = document.getElementById('watchlistInput').value;
-  const codes = raw.split(/[,，\s]+/).map(s => s.trim()).filter(s => /^\d{6}$/.test(s));
-  if (!codes.length) { toast('请输入 6 位股票代码', 'error'); return; }
+  const codes = raw
+    .split(/[,，\s]+/)
+    .map((s) => s.trim())
+    .filter((s) => /^\d{6}$/.test(s));
+  if (!codes.length) {
+    toast('请输入 6 位股票代码', 'error');
+    return;
+  }
   await API.saveWatchlist(codes);
   closeWatchlist();
   toast(`已保存 ${codes.length} 只自选股`);
@@ -549,7 +645,7 @@ async function loadNews() {
 /* ---------- 工作流 ---------- */
 async function loadWorkflows() {
   try {
-    const res = await fetch(`${API_BASE}/api/workflows`).then(r => r.json());
+    const res = await fetch(`${API_BASE}/api/workflows`).then((r) => r.json());
     renderWorkflows(res.workflows || []);
   } catch {
     const list = document.getElementById('workflowList');
@@ -566,12 +662,14 @@ function renderWorkflows(workflows) {
     list.innerHTML = '<div class="wf-empty">暂无工作流。打开画布，拖拽节点搭建你的自动化流程。</div>';
     return;
   }
-  list.innerHTML = workflows.map(w => {
-    // 「新建项目」流程运行前需输入项目名 → 打开弹窗
-    const runAction = w.id === 'tab-new-project'
-      ? `onclick="openNewProject();event.stopPropagation()"`
-      : `onclick="runWorkflow('${w.id}');event.stopPropagation()"`;
-    return `
+  list.innerHTML = workflows
+    .map((w) => {
+      // 「新建项目」流程运行前需输入项目名 → 打开弹窗
+      const runAction =
+        w.id === 'tab-new-project'
+          ? `onclick="openNewProject();event.stopPropagation()"`
+          : `onclick="runWorkflow('${w.id}');event.stopPropagation()"`;
+      return `
     <div class="wf-item" onclick="openWorkflow()" title="打开工作流画布">
       <div class="wf-icon">⚙️</div>
       <div class="wf-body">
@@ -581,14 +679,17 @@ function renderWorkflows(workflows) {
       ${w.injectId ? `<button class="wf-run" ${runAction} title="运行此工作流">▶ 运行</button>` : ''}
       <div class="wf-arrow">→</div>
     </div>`;
-  }).join('');
+    })
+    .join('');
 }
 
 async function runWorkflow(tabId) {
   try {
-    const r = await fetch(`${API_BASE}/api/workflows/${tabId}/run`, { method: 'POST' }).then(r => r.json());
-    toast(r.ok ? '工作流已触发，正在启动…' : (r.error || '运行失败'), r.ok ? 'ok' : 'error');
-  } catch { toast('运行失败', 'error'); }
+    const r = await fetch(`${API_BASE}/api/workflows/${tabId}/run`, { method: 'POST' }).then((r) => r.json());
+    toast(r.ok ? '工作流已触发，正在启动…' : r.error || '运行失败', r.ok ? 'ok' : 'error');
+  } catch {
+    toast('运行失败', 'error');
+  }
 }
 
 /* ---------- 新建项目 ---------- */
@@ -600,24 +701,32 @@ async function openNewProject() {
   if (input) input.focus();
   // 预览下一个编号
   try {
-    const r = await fetch(`${API_BASE}/api/project/next`).then(r => r.json());
+    const r = await fetch(`${API_BASE}/api/project/next`).then((r) => r.json());
     const tip = document.getElementById('projectNumTip');
     if (tip && r.number) tip.innerHTML = `下一个编号：<b>${r.number}</b>`;
-  } catch { /* 静默 */ }
+  } catch {
+    /* 静默 */
+  }
 }
-function closeNewProject() { document.getElementById('newProjectModal').classList.remove('show'); }
+function closeNewProject() {
+  document.getElementById('newProjectModal').classList.remove('show');
+}
 
 async function confirmNewProject() {
   const input = document.getElementById('projectNameInput');
   const name = input.value.trim();
-  if (!name) { toast('请输入项目名称', 'error'); input.focus(); return; }
+  if (!name) {
+    toast('请输入项目名称', 'error');
+    input.focus();
+    return;
+  }
   try {
     // 走工作流链路：触发「新建项目」流程并携带项目名
     const r = await fetch(`${API_BASE}/api/workflows/tab-new-project/run`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ name })
-    }).then(r => r.json());
+    }).then((r) => r.json());
     if (r.ok) {
       closeNewProject();
       input.value = '';
@@ -625,44 +734,53 @@ async function confirmNewProject() {
     } else {
       toast(r.error || '创建失败', 'error');
     }
-  } catch { toast('创建失败', 'error'); }
+  } catch {
+    toast('创建失败', 'error');
+  }
 }
 
 /* ---------- 今日待办 ---------- */
 async function loadTodos() {
   try {
-    const res = await fetch(`${API_BASE}/api/todos`).then(r => r.json());
+    const res = await fetch(`${API_BASE}/api/todos`).then((r) => r.json());
     renderTodos(res.todos || []);
     renderMiniTodos(res.todos || []);
     updateTodoGauge(res.todos || []);
-  } catch { /* 静默 */ }
+  } catch {
+    /* 静默 */
+  }
 }
 
 /* 完整待办页 */
 function renderTodos(todos) {
   const list = document.getElementById('todoList');
   if (!list) return;
-  const open = todos.filter(t => !t.done);
-  const done = todos.filter(t => t.done);
+  const open = todos.filter((t) => !t.done);
+  const done = todos.filter((t) => t.done);
   document.getElementById('todoCount').textContent = open.length;
-  const render = (t) => `
-    <div class="todo-item ${t.done ? 'done' : ''}">
-      <div class="todo-check" onclick="toggleTodo('${t.id}')">✓</div>
-      <span class="todo-text">${escapeHtml(t.text)}</span>
-      <span class="todo-badges">${todoBadges(t)}</span>
-      <span class="todo-src ${t.source}">${t.source === 'auto' ? '自动' : '手动'}</span>
-      <button class="todo-del" onclick="deleteTodo('${t.id}')" title="删除">✕</button>
-    </div>`;
-  list.innerHTML = [...open, ...done].map(render).join('') ||
-    '<div class="file-empty">暂无待办。可从建议自动生成，或手动新增。</div>';
+  const render = (t) => {
+    const fromChannel = String(t.source || '').startsWith('channel:');
+    const sourceClass = fromChannel ? 'channel' : t.source === 'auto' ? 'auto' : 'manual';
+    const sourceLabel = fromChannel ? '渠道' : t.source === 'auto' ? '自动' : '手动';
+    return `
+      <div class="todo-item ${t.done ? 'done' : ''}">
+        <div class="todo-check" onclick="toggleTodo('${t.id}')">✓</div>
+        <span class="todo-text">${escapeHtml(t.text)}</span>
+        <span class="todo-badges">${todoBadges(t)}</span>
+        <span class="todo-src ${sourceClass}">${sourceLabel}</span>
+        <button class="todo-del" onclick="deleteTodo('${t.id}')" title="删除">✕</button>
+      </div>`;
+  };
+  list.innerHTML =
+    [...open, ...done].map(render).join('') || '<div class="file-empty">暂无待办。可从建议自动生成，或手动新增。</div>';
 }
 
 /* 右栏迷你待办（今日待办） */
 function renderMiniTodos(todos) {
   const list = document.getElementById('miniTodoList');
   if (!list) return;
-  const open = todos.filter(t => !t.done);
-  const done = todos.filter(t => t.done);
+  const open = todos.filter((t) => !t.done);
+  const done = todos.filter((t) => t.done);
   const count = document.getElementById('miniTodoCount');
   if (count) count.textContent = open.length;
   const render = (t) => `
@@ -672,7 +790,8 @@ function renderMiniTodos(todos) {
       <span class="todo-badges">${todoBadges(t)}</span>
       <button class="todo-del" onclick="deleteTodo('${t.id}')" title="删除">✕</button>
     </div>`;
-  list.innerHTML = [...open, ...done].map(render).join('') ||
+  list.innerHTML =
+    [...open, ...done].map(render).join('') ||
     '<div class="suggest-empty">今日暂无待办。点击下方「从建议生成」，或到待办页手动新增。</div>';
 }
 
@@ -699,34 +818,42 @@ function todoBadges(t) {
 async function loadSuggestions() {
   const data = await API.suggestions();
   const list = document.getElementById('suggestList');
-  const pending = (data.suggestions || []).filter(s => s.status === 'pending');
+  const pending = (data.suggestions || []).filter((s) => s.status === 'pending');
   document.getElementById('suggestCount').textContent = pending.length;
   if (!pending.length) {
     list.innerHTML = '<div class="suggest-empty">暂无新建议。系统会持续观察你的工作习惯。</div>';
     return;
   }
-  list.innerHTML = pending.map(s => `
+  list.innerHTML = pending
+    .map(
+      (s) => `
     <div class="suggest-item">
       <div class="reason">${s.reason}</div>
       <div class="actions">
         <button class="neon-btn sm" onclick="approveSuggestion('${s.id}')"><span class="hoverEffect"><div></div></span>采纳</button>
         <button class="ghost-btn" onclick="dismissSuggestion(this)">忽略</button>
       </div>
-    </div>`).join('');
+    </div>`
+    )
+    .join('');
 }
 async function approveSuggestion(id) {
   const r = await API.approveSuggestion(id);
-  if (r.ok) { toast('已采纳并生成工作流'); loadSuggestions(); }
-  else toast('操作失败', 'error');
+  if (r.ok) {
+    toast('已采纳并生成工作流');
+    loadSuggestions();
+  } else toast('操作失败', 'error');
 }
 function dismissSuggestion(btn) {
   btn.closest('.suggest-item').remove();
-  document.getElementById('suggestCount').textContent =
-    Math.max(0, parseInt(document.getElementById('suggestCount').textContent) - 1);
+  document.getElementById('suggestCount').textContent = Math.max(
+    0,
+    parseInt(document.getElementById('suggestCount').textContent) - 1
+  );
 }
 
 /* ---------- 语音输入 ---------- */
-window.voiceInput = function() {
+window.voiceInput = function () {
   const btn = document.getElementById('btnVoice');
   if (!('webkitSpeechRecognition' in window) && !('SpeechRecognition' in window)) {
     toast('当前浏览器不支持语音识别', 'error');
@@ -742,13 +869,18 @@ window.voiceInput = function() {
     btn.classList.remove('listening');
     toast(`识别：${text}`);
   };
-  rec.onerror = () => { btn.classList.remove('listening'); toast('语音识别失败', 'error'); };
+  rec.onerror = () => {
+    btn.classList.remove('listening');
+    toast('语音识别失败', 'error');
+  };
   rec.onend = () => btn.classList.remove('listening');
   rec.start();
 };
 
 /* ---------- 工作流画布 ---------- */
-function openWorkflow() { window.open('/admin', '_blank'); }
+function openWorkflow() {
+  window.open('/admin', '_blank');
+}
 
 /* ---------- 驾驶舱仪表渲染 ---------- */
 
@@ -760,7 +892,7 @@ function updateTodoGauge(todos) {
   const pctEl = document.getElementById('todoPct');
   if (!ring) return;
   const total = todos.length;
-  const done = todos.filter(t => t.done).length;
+  const done = todos.filter((t) => t.done).length;
   const pct = total ? done / total : 0;
   if (doneEl) doneEl.textContent = done;
   if (totalEl) totalEl.textContent = '/' + total;
@@ -780,11 +912,13 @@ function renderStockSummary(data) {
     return;
   }
   const top3 = quotes.slice(0, 3);
-  el.innerHTML = top3.map(q => {
-    const cls = (q.changePct || 0) >= 0 ? 'up' : 'down';
-    const sign = (q.changePct || 0) >= 0 ? '+' : '';
-    return `<span class="stock-chip"><span class="sc-name">${q.name || q.code || '?'}</span><span class="sc-pct ${cls}">${sign}${(q.changePct || 0).toFixed(2)}%</span></span>`;
-  }).join('');
+  el.innerHTML = top3
+    .map((q) => {
+      const cls = (q.changePct || 0) >= 0 ? 'up' : 'down';
+      const sign = (q.changePct || 0) >= 0 ? '+' : '';
+      return `<span class="stock-chip"><span class="sc-name">${q.name || q.code || '?'}</span><span class="sc-pct ${cls}">${sign}${(q.changePct || 0).toFixed(2)}%</span></span>`;
+    })
+    .join('');
 }
 
 /* 工作流仪表 */
@@ -793,7 +927,7 @@ function updateWorkflowGauge(workflows) {
   const state = document.getElementById('wfState');
   if (!num || !state) return;
   num.textContent = workflows.length;
-  const active = workflows.filter(w => !w.disabled).length;
+  const active = workflows.filter((w) => !w.disabled).length;
   state.textContent = active === workflows.length ? '全部在线' : `${active}/${workflows.length} 启用`;
 }
 
@@ -802,16 +936,20 @@ function renderDiskStrip(drives) {
   const bars = document.getElementById('diskBars');
   const total = document.getElementById('diskTotal');
   if (!bars || !drives.length) return;
-  const items = drives.map(d => {
+  const items = drives.map((d) => {
     const used = d.size ? Math.round((1 - d.free / d.size) * 100) : 0;
     return { ...d, used };
   });
-  bars.innerHTML = items.map(d => `
+  bars.innerHTML = items
+    .map(
+      (d) => `
     <div class="ds-item ${d.used >= 90 ? 'crit' : d.used >= 75 ? 'full' : ''}" title="${d.name} · 已用 ${d.used}% · 剩 ${d.free}G">
       <span class="ds-name">${d.id.replace(':', '')}</span>
       <span class="ds-bar"><i style="width:${d.used}%"></i></span>
       <span class="ds-pct">${d.used}%</span>
-    </div>`).join('');
+    </div>`
+    )
+    .join('');
   const sumSize = items.reduce((s, d) => s + d.size, 0);
   const sumFree = items.reduce((s, d) => s + d.free, 0);
   if (total) total.textContent = `共 ${sumSize.toFixed(0)}G · 剩 ${sumFree.toFixed(0)}G`;
@@ -830,11 +968,21 @@ async function checkServices() {
       const r = await fetch(url, { signal: ctrl.signal, mode: noCors ? 'no-cors' : 'cors' });
       clearTimeout(t);
       return noCors ? true : r.ok;
-    } catch { return false; }
+    } catch {
+      return false;
+    }
   };
   const [apiOk, nrOk] = await Promise.all([ping(`${API_BASE}/api/apps`, false), ping('http://localhost:1880/', true)]);
-  if (apiDot) { apiDot.classList.toggle('ok', apiOk); apiDot.classList.toggle('bad', !apiOk); apiDot.setAttribute('data-title', apiOk ? 'API 服务 · 正常' : 'API 服务 · 异常'); }
-  if (nrDot) { nrDot.classList.toggle('ok', nrOk); nrDot.classList.toggle('bad', !nrOk); nrDot.setAttribute('data-title', nrOk ? 'Node-RED · 正常' : 'Node-RED · 离线'); }
+  if (apiDot) {
+    apiDot.classList.toggle('ok', apiOk);
+    apiDot.classList.toggle('bad', !apiOk);
+    apiDot.setAttribute('data-title', apiOk ? 'API 服务 · 正常' : 'API 服务 · 异常');
+  }
+  if (nrDot) {
+    nrDot.classList.toggle('ok', nrOk);
+    nrDot.classList.toggle('bad', !nrOk);
+    nrDot.setAttribute('data-title', nrOk ? 'Node-RED · 正常' : 'Node-RED · 离线');
+  }
   if (text) text.textContent = apiOk && nrOk ? '全部正常' : apiOk ? 'Node-RED 离线' : nrOk ? 'API 异常' : '服务异常';
 }
 
@@ -861,14 +1009,17 @@ function toast(msg, type = 'ok') {
   if (!t) {
     t = document.createElement('div');
     t.id = 'toast';
-    t.style.cssText = 'position:fixed;top:20px;left:50%;transform:translateX(-50%);padding:10px 22px;border-radius:10px;background:rgba(20,26,48,0.9);border:1px solid rgba(255,255,255,0.15);color:#e6e9f2;font-size:14px;z-index:200;backdrop-filter:blur(10px);box-shadow:0 8px 24px rgba(0,0,0,0.4);transition:opacity 0.3s;';
+    t.style.cssText =
+      'position:fixed;top:20px;left:50%;transform:translateX(-50%);padding:10px 22px;border-radius:10px;background:rgba(20,26,48,0.9);border:1px solid rgba(255,255,255,0.15);color:#e6e9f2;font-size:14px;z-index:200;backdrop-filter:blur(10px);box-shadow:0 8px 24px rgba(0,0,0,0.4);transition:opacity 0.3s;';
     document.body.appendChild(t);
   }
   t.textContent = msg;
   t.style.borderColor = type === 'error' ? 'rgba(248,113,113,0.5)' : 'rgba(255,255,255,0.15)';
   t.style.opacity = '1';
   clearTimeout(t._timer);
-  t._timer = setTimeout(() => { t.style.opacity = '0'; }, 2600);
+  t._timer = setTimeout(() => {
+    t.style.opacity = '0';
+  }, 2600);
 }
 
 /* ---------- 启动 ---------- */
@@ -883,8 +1034,8 @@ document.addEventListener('DOMContentLoaded', () => {
   // 兜底：无论 GSAP 入场动画是否完成，2.5 秒后强制内容可见
   // （GSAP rAF 在后台标签会被节流，动画可能卡在 opacity:0）
   setTimeout(() => {
-    ['.marquee', '.cockpit', '.stage', '.statusbar', '.disk-strip'].forEach(sel => {
-      document.querySelectorAll(sel).forEach(el => {
+    ['.marquee', '.cockpit', '.stage', '.statusbar', '.disk-strip'].forEach((sel) => {
+      document.querySelectorAll(sel).forEach((el) => {
         el.style.opacity = '1';
         el.style.transform = 'none';
       });
@@ -916,19 +1067,30 @@ document.addEventListener('DOMContentLoaded', () => {
    多视图切换
    ============================================ */
 function switchView(name) {
-  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
-  document.querySelectorAll('.icon-btn').forEach(n => n.classList.remove('active'));
+  document.querySelectorAll('.view').forEach((v) => v.classList.remove('active'));
+  document.querySelectorAll('.icon-btn').forEach((n) => n.classList.remove('active'));
   const v = document.getElementById('view-' + name);
   if (v) v.classList.add('active');
   const nav = document.querySelector(`.icon-btn[data-view="${name}"]`);
   if (nav) nav.classList.add('active');
   // 首次进入时加载数据
-  if (name === 'files') { refreshDrives(true); loadRecentDirs(); }
-  if (name === 'todos') { loadTodos(); }
-  if (name === 'chat') { checkChatConfig(true); }
+  if (name === 'files') {
+    refreshDrives(true);
+    loadRecentDirs();
+  }
+  if (name === 'todos') {
+    loadTodos();
+  }
+  if (name === 'chat') {
+    checkChatConfig(true);
+  }
   // 3D 行星背景只属于屏保：离开屏保暂停渲染（GPU 3D 负载大幅下降）
-  if (name === 'screensaver') { window.__earthBgResume?.(); syncScreensaver(); }
-  else { window.__earthBgPause?.(); }
+  if (name === 'screensaver') {
+    window.__earthBgResume?.();
+    syncScreensaver();
+  } else {
+    window.__earthBgPause?.();
+  }
 }
 
 /* ============================================
@@ -946,7 +1108,8 @@ function syncScreensaver() {
       const pct = homeRing.style.getPropertyValue('--pct') || '0';
       ssRing.style.setProperty('--pct', pct);
       const bar = ssRing.querySelector('.ring-bar');
-      if (bar && homeRing.querySelector('.ring-bar')) bar.classList.toggle('done', homeRing.querySelector('.ring-bar').classList.contains('done'));
+      if (bar && homeRing.querySelector('.ring-bar'))
+        bar.classList.toggle('done', homeRing.querySelector('.ring-bar').classList.contains('done'));
     }
     if (ssDone) ssDone.textContent = document.getElementById('todoDoneNum')?.textContent || '0';
     if (ssTotal) ssTotal.textContent = document.getElementById('todoTotalNum')?.textContent || '/0';
@@ -1000,19 +1163,27 @@ function exitScreensaver(e) {
 async function openGlobalSearch() {
   try {
     const r = await fetch(`${API_BASE}/api/launch`, {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: '全局搜-快速启动器' })
-    }).then(r => r.json());
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: '全局搜-快速启动器' })
+    }).then((r) => r.json());
     toast(r.ok ? '已打开全局搜' : '打开失败', r.ok ? 'ok' : 'error');
-  } catch { toast('打开失败', 'error'); }
+  } catch {
+    toast('打开失败', 'error');
+  }
 }
 
 async function openFilePath(p) {
   try {
     const r = await fetch(`${API_BASE}/api/open`, {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ path: p })
-    }).then(r => r.json());
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ path: p })
+    }).then((r) => r.json());
     toast(r.ok ? '已打开' : '打开失败');
-  } catch { toast('打开失败', 'error'); }
+  } catch {
+    toast('打开失败', 'error');
+  }
 }
 
 /* ---------- 最近打开的文件夹（读 Windows Recent 记录） ---------- */
@@ -1021,9 +1192,11 @@ let recentDirs = [];
 
 async function loadRecentDirs() {
   try {
-    const r = await fetch(`${API_BASE}/api/recent-dirs`).then(r => r.json());
+    const r = await fetch(`${API_BASE}/api/recent-dirs`).then((r) => r.json());
     recentDirs = (r.dirs || []).slice(0, RECENT_DIRS_MAX);
-  } catch { recentDirs = []; }
+  } catch {
+    recentDirs = [];
+  }
   renderRecentDirs();
 }
 
@@ -1037,12 +1210,16 @@ function renderRecentDirs() {
     list.innerHTML = '<div class="file-empty">暂无最近打开的文件夹。从资源管理器打开文件夹后会记录于此。</div>';
     return;
   }
-  list.innerHTML = dirs.map(d => `
+  list.innerHTML = dirs
+    .map(
+      (d) => `
     <div class="recent-dir" data-path="${escapeHtml(d.path)}" title="双击在资源管理器打开 · ${escapeHtml(d.path)}">
       <span class="recent-dir-icon">📂</span>
       <span class="recent-dir-name">${escapeHtml(d.name || d.path.split(/[\\/]/).pop() || d.path)}</span>
       <span class="recent-dir-path">${escapeHtml(d.path)}</span>
-    </div>`).join('');
+    </div>`
+    )
+    .join('');
   bindRecentDirs(list);
 }
 
@@ -1056,41 +1233,52 @@ function bindRecentDirs(list) {
   });
   list.addEventListener('dblclick', (e) => {
     const el = e.target.closest('.recent-dir');
-    if (el) { e.stopPropagation(); openRecentDir(el.dataset.path); }
+    if (el) {
+      e.stopPropagation();
+      openRecentDir(el.dataset.path);
+    }
   });
 }
 
 async function openRecentDir(p) {
   try {
     const r = await fetch(`${API_BASE}/api/open`, {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ path: p })
-    }).then(r => r.json());
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ path: p })
+    }).then((r) => r.json());
     if (r.ok) toast(`已在资源管理器打开 ${p}`);
     else toast('打开失败', 'error');
-  } catch { toast('打开失败', 'error'); }
+  } catch {
+    toast('打开失败', 'error');
+  }
 }
 
 /* ============================================
    磁盘浏览（自动刷新）
    ============================================ */
-let driveStack = [];
+const driveStack = [];
 
 async function refreshDrives(showToast) {
   try {
-    const res = await fetch(`${API_BASE}/api/drives`).then(r => r.json());
+    const res = await fetch(`${API_BASE}/api/drives`).then((r) => r.json());
     renderDrives(res.drives || []);
     renderDiskStrip(res.drives || []);
     if (showToast) toast('磁盘已刷新');
-  } catch { /* 静默 */ }
+  } catch {
+    /* 静默 */
+  }
 }
 
 function renderDrives(drives) {
   const grid = document.getElementById('driveGrid');
   if (!grid) return;
   document.getElementById('driveStatus').textContent = `${drives.length} 个磁盘`;
-  grid.innerHTML = drives.map(d => {
-    const usedPct = d.size ? Math.round((1 - d.free / d.size) * 100) : 0;
-    return `
+  grid.innerHTML =
+    drives
+      .map((d) => {
+        const usedPct = d.size ? Math.round((1 - d.free / d.size) * 100) : 0;
+        return `
       <div class="drive-card ${d.type === 'removable' ? 'removable' : ''}"
         data-path="${d.id}\"
         title="单击浏览 · 双击在资源管理器打开">
@@ -1099,7 +1287,8 @@ function renderDrives(drives) {
         <span class="dc-detail">${d.size}G · 剩 ${d.free}G</span>
         <span class="dc-bar"><i style="width:${usedPct}%"></i></span>
       </div>`;
-  }).join('') || '<div class="file-empty">未检测到磁盘</div>';
+      })
+      .join('') || '<div class="file-empty">未检测到磁盘</div>';
   bindDriveGrid(grid);
 }
 
@@ -1113,7 +1302,10 @@ function bindDriveGrid(grid) {
   });
   grid.addEventListener('dblclick', (e) => {
     const card = e.target.closest('.drive-card');
-    if (card) { e.stopPropagation(); openDrive(card.dataset.path); }
+    if (card) {
+      e.stopPropagation();
+      openDrive(card.dataset.path);
+    }
   });
 }
 
@@ -1121,27 +1313,34 @@ function bindDriveGrid(grid) {
 async function openDrive(p) {
   try {
     const r = await fetch(`${API_BASE}/api/open`, {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ path: p })
-    }).then(r => r.json());
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ path: p })
+    }).then((r) => r.json());
     if (r.ok) toast(`已在资源管理器打开 ${p}`);
     else toast('打开失败', 'error');
-  } catch { toast('打开失败', 'error'); }
+  } catch {
+    toast('打开失败', 'error');
+  }
 }
 
 async function browseDrive(p) {
   try {
-    const res = await fetch(`${API_BASE}/api/drives/list?p=${encodeURIComponent(p)}`).then(r => r.json());
+    const res = await fetch(`${API_BASE}/api/drives/list?p=${encodeURIComponent(p)}`).then((r) => r.json());
     const entries = res.entries || [];
     driveStack.push(p);
     renderBreadcrumb();
     renderDriveEntries(p, entries);
-  } catch { toast('无法打开', 'error'); }
+  } catch {
+    toast('无法打开', 'error');
+  }
 }
 
 function renderBreadcrumb() {
   const bc = document.getElementById('driveBreadcrumb');
   if (!bc) return;
-  bc.innerHTML = '<a onclick="driveStack=[];renderBreadcrumb();refreshDrives()">磁盘</a>' +
+  bc.innerHTML =
+    '<a onclick="driveStack=[];renderBreadcrumb();refreshDrives()">磁盘</a>' +
     driveStack.map((d, i) => ` / <a onclick="goDriveDepth(${i})">${d.replace(/\\/g, '')}</a>`).join('');
 }
 
@@ -1156,13 +1355,20 @@ function goDriveDepth(i) {
 function renderDriveEntries(p, entries) {
   const box = document.getElementById('driveEntries');
   if (!box) return;
-  if (!entries.length) { box.innerHTML = '<div class="file-empty">空目录</div>'; return; }
-  box.innerHTML = entries.map(e => `
+  if (!entries.length) {
+    box.innerHTML = '<div class="file-empty">空目录</div>';
+    return;
+  }
+  box.innerHTML = entries
+    .map(
+      (e) => `
     <div class="drive-entry" onclick="openDriveEntry('${(e.path || '').replace(/'/g, "\\'")}', ${e.isDir})">
       <span class="de-icon">${e.isDir ? '📁' : '📄'}</span>
       <span class="de-name">${e.name}</span>
       <span class="de-size">${e.isDir ? '' : formatSize(e.size)}</span>
-    </div>`).join('');
+    </div>`
+    )
+    .join('');
 }
 
 function openDriveEntry(p, isDir) {
@@ -1179,7 +1385,9 @@ function formatSize(bytes) {
 }
 
 /* ---------- 待办事项：操作 ---------- */
-function escapeHtml(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+function escapeHtml(s) {
+  return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
 
 async function addTodo() {
   const input = document.getElementById('todoInput');
@@ -1194,49 +1402,67 @@ async function addTodo() {
   const repeat = document.getElementById('todoRepeat');
   if (repeat && repeat.value) {
     payload.repeat = repeat.value;
-    if (repeat.value === 'weekly') payload.repeatConfig = { weekday: Number(document.getElementById('todoWeekday').value) };
-    else if (repeat.value === 'monthly') payload.repeatConfig = { dayOfMonth: Number(document.getElementById('todoDayOfMonth').value) };
-    else if (repeat.value === 'yearly') payload.repeatConfig = { monthDay: { month: Number(document.getElementById('todoMonth').value), day: Number(document.getElementById('todoDayOfYear').value) } };
+    if (repeat.value === 'weekly')
+      payload.repeatConfig = { weekday: Number(document.getElementById('todoWeekday').value) };
+    else if (repeat.value === 'monthly')
+      payload.repeatConfig = { dayOfMonth: Number(document.getElementById('todoDayOfMonth').value) };
+    else if (repeat.value === 'yearly')
+      payload.repeatConfig = {
+        monthDay: {
+          month: Number(document.getElementById('todoMonth').value),
+          day: Number(document.getElementById('todoDayOfYear').value)
+        }
+      };
   } else {
     const due = document.getElementById('todoDue');
     if (due && due.value) payload.nextDue = due.value;
   }
   try {
     await fetch(`${API_BASE}/api/todos`, {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload)
-    }).then(r => r.json());
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    }).then((r) => r.json());
     loadTodos();
     toast('已添加待办');
-  } catch { toast('添加失败', 'error'); }
+  } catch {
+    toast('添加失败', 'error');
+  }
 }
 
 function onRepeatChange() {
   const rep = document.getElementById('todoRepeat').value;
-  document.querySelectorAll('.repeat-opt').forEach(el => {
+  document.querySelectorAll('.repeat-opt').forEach((el) => {
     el.hidden = el.dataset.repeat !== rep;
   });
 }
 
 async function toggleTodo(id) {
   try {
-    await fetch(`${API_BASE}/api/todos/${id}/toggle`, { method: 'POST' }).then(r => r.json());
+    await fetch(`${API_BASE}/api/todos/${id}/toggle`, { method: 'POST' }).then((r) => r.json());
     loadTodos();
-  } catch {}
+  } catch {
+    /* The next refresh will reconcile a failed toggle. */
+  }
 }
 
 async function deleteTodo(id) {
   try {
     await fetch(`${API_BASE}/api/todos/${id}`, { method: 'DELETE' });
     loadTodos();
-  } catch {}
+  } catch {
+    /* The next refresh will reconcile a failed deletion. */
+  }
 }
 
 async function generateTodos() {
   try {
-    const r = await fetch(`${API_BASE}/api/todos/generate`, { method: 'POST' }).then(r => r.json());
+    const r = await fetch(`${API_BASE}/api/todos/generate`, { method: 'POST' }).then((r) => r.json());
     loadTodos();
     toast(r.added ? `已从建议生成 ${r.added} 条待办` : '没有新的建议可生成');
-  } catch { toast('生成失败', 'error'); }
+  } catch {
+    toast('生成失败', 'error');
+  }
 }
 
 /* ============================================
@@ -1258,32 +1484,42 @@ async function checkChatConfig(showPrompt) {
     if (status) status.textContent = r.configured ? '已连接' : '未配置 Key';
     // 仅用户主动进入对话页且未配置时弹设置面板（替代原来的 prompt）
     if (!r.configured && showPrompt) openChatSettings();
-  } catch { /* 静默 */ }
+  } catch {
+    /* 静默 */
+  }
 }
 
 function renderChatSelects() {
   const pSel = document.getElementById('chatProvider');
   const mSel = document.getElementById('chatModel');
   if (!pSel || !mSel) return;
-  pSel.innerHTML = chatMeta.providers.map(p =>
-    `<option value="${p.id}" ${p.id === chatMeta.currentProvider ? 'selected' : ''}>${escapeHtml(p.label)}</option>`
-  ).join('') || '<option value="claude">Claude</option>';
+  pSel.innerHTML =
+    chatMeta.providers
+      .map(
+        (p) =>
+          `<option value="${p.id}" ${p.id === chatMeta.currentProvider ? 'selected' : ''}>${escapeHtml(p.label)}</option>`
+      )
+      .join('') || '<option value="claude">Claude</option>';
   renderModelOptions();
 }
 
 function renderModelOptions() {
   const mSel = document.getElementById('chatModel');
   if (!mSel) return;
-  const provider = chatMeta.providers.find(p => p.id === chatMeta.currentProvider);
+  const provider = chatMeta.providers.find((p) => p.id === chatMeta.currentProvider);
   const models = provider?.models || [];
-  mSel.innerHTML = models.map(m =>
-    `<option value="${m.id}" ${m.id === chatMeta.currentModel ? 'selected' : ''}>${escapeHtml(m.label)}</option>`
-  ).join('') + '<option value="__custom__">自定义模型…</option>';
+  mSel.innerHTML =
+    models
+      .map(
+        (m) =>
+          `<option value="${m.id}" ${m.id === chatMeta.currentModel ? 'selected' : ''}>${escapeHtml(m.label)}</option>`
+      )
+      .join('') + '<option value="__custom__">自定义模型…</option>';
 }
 
 async function onProviderChange(providerId) {
   chatMeta.currentProvider = providerId;
-  const p = chatMeta.providers.find(x => x.id === providerId);
+  const p = chatMeta.providers.find((x) => x.id === providerId);
   chatMeta.currentModel = p?.models?.[0]?.id || '';
   renderModelOptions();
   await API.saveChatConfig({ currentProvider: providerId, currentModel: chatMeta.currentModel });
@@ -1294,7 +1530,10 @@ async function onProviderChange(providerId) {
 async function onModelChange(modelId) {
   if (modelId === '__custom__') {
     const custom = window.prompt('输入自定义模型名（如 Ollama 拉取的模型）：', '');
-    if (!custom || !custom.trim()) { renderModelOptions(); return; }
+    if (!custom || !custom.trim()) {
+      renderModelOptions();
+      return;
+    }
     chatMeta.currentModel = custom.trim();
   } else {
     chatMeta.currentModel = modelId;
@@ -1339,8 +1578,14 @@ function closeCanvasAuth() {
 async function saveCanvasAuth() {
   const username = document.getElementById('canvasAuthUser').value.trim() || 'admin';
   const password = document.getElementById('canvasAuthPass').value;
-  if (!password) { toast('请输入新密码；想去掉密码请点「取消密码」', 'error'); return; }
-  if (password.length < 6) { toast('密码至少 6 位', 'error'); return; }
+  if (!password) {
+    toast('请输入新密码；想去掉密码请点「取消密码」', 'error');
+    return;
+  }
+  if (password.length < 6) {
+    toast('密码至少 6 位', 'error');
+    return;
+  }
   const r = await API.saveCanvasAuth({ username, password });
   if (r.ok) {
     toast('画布密码已更新，立即生效');
@@ -1363,7 +1608,9 @@ async function disableCanvasAuth() {
 function renderSettingsList() {
   const list = document.getElementById('settingsProviderList');
   if (!list) return;
-  list.innerHTML = chatMeta.providers.map(p => `
+  list.innerHTML = chatMeta.providers
+    .map(
+      (p) => `
     <div class="settings-item" data-provider="${p.id}">
       <div class="settings-label">${escapeHtml(p.label)}
         <button class="ghost-btn sm model-pull" data-pull="${p.id}" onclick="pullModels('${p.id}')">🔄 拉取模型</button>
@@ -1371,18 +1618,23 @@ function renderSettingsList() {
       <input type="password" class="settings-key" data-key="${p.id}" placeholder="API Key（留空则不修改）" autocomplete="off">
       <div class="settings-models">
         <select class="chat-select settings-model" data-model="${p.id}">
-          ${p.models.map(m => `<option value="${m.id}" ${m.id === chatMeta.currentModel && p.id === chatMeta.currentProvider ? 'selected' : ''}>${escapeHtml(m.label)}</option>`).join('')}
+          ${p.models.map((m) => `<option value="${m.id}" ${m.id === chatMeta.currentModel && p.id === chatMeta.currentProvider ? 'selected' : ''}>${escapeHtml(m.label)}</option>`).join('')}
           <option value="__custom__">自定义…</option>
         </select>
         <span class="pull-result" data-result="${p.id}"></span>
       </div>
-    </div>`).join('');
+    </div>`
+    )
+    .join('');
 }
 
 async function pullModels(providerId) {
   const btn = document.querySelector(`[data-pull="${providerId}"]`);
   const res = document.querySelector(`[data-result="${providerId}"]`);
-  if (btn) { btn.disabled = true; btn.textContent = '拉取中…'; }
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = '拉取中…';
+  }
   try {
     const r = await API.chatModels(providerId);
     if (!r.ok || !Array.isArray(r.models)) {
@@ -1393,14 +1645,24 @@ async function pullModels(providerId) {
     // 合并远程 + 本地，按 id 去重（远程优先）
     const seen = new Set();
     const merged = [];
-    for (const m of r.models) if (!seen.has(m.id)) { seen.add(m.id); merged.push(m); }
-    for (const m of (chatMeta.providers.find(x => x.id === providerId)?.models || [])) {
-      if (!seen.has(m.id)) { seen.add(m.id); merged.push(m); }
+    for (const m of r.models)
+      if (!seen.has(m.id)) {
+        seen.add(m.id);
+        merged.push(m);
+      }
+    for (const m of chatMeta.providers.find((x) => x.id === providerId)?.models || []) {
+      if (!seen.has(m.id)) {
+        seen.add(m.id);
+        merged.push(m);
+      }
     }
-    const prov = chatMeta.providers.find(x => x.id === providerId);
+    const prov = chatMeta.providers.find((x) => x.id === providerId);
     if (prov) prov.models = merged;
     const sel = document.querySelector(`.settings-model[data-model="${providerId}"]`);
-    if (sel) sel.innerHTML = merged.map(m => `<option value="${m.id}">${escapeHtml(m.label)}</option>`).join('') + '<option value="__custom__">自定义…</option>';
+    if (sel)
+      sel.innerHTML =
+        merged.map((m) => `<option value="${m.id}">${escapeHtml(m.label)}</option>`).join('') +
+        '<option value="__custom__">自定义…</option>';
     renderChatSelects();
     await API.saveChatConfig({ providerId, models: merged });
     if (res) res.textContent = `已拉取 ${r.models.length} 个模型`;
@@ -1409,13 +1671,16 @@ async function pullModels(providerId) {
     if (res) res.textContent = '拉取失败，已用内置列表';
     toast('拉取失败', 'error');
   } finally {
-    if (btn) { btn.disabled = false; btn.textContent = '🔄 拉取模型'; }
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = '🔄 拉取模型';
+    }
   }
 }
 
 async function saveChatSettings() {
   const updates = [];
-  document.querySelectorAll('.settings-item').forEach(item => {
+  document.querySelectorAll('.settings-item').forEach((item) => {
     const pid = item.dataset.provider;
     const keyInput = item.querySelector(`.settings-key[data-key="${pid}"]`);
     const key = keyInput ? keyInput.value.trim() : '';
@@ -1448,13 +1713,14 @@ async function sendChat() {
   if (sendBtn) sendBtn.disabled = true;
   try {
     const res = await fetch(`${API_BASE}/api/chat`, {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         messages: chatCtx.slice(-10),
         providerId: chatMeta.currentProvider,
         model: chatMeta.currentModel
       })
-    }).then(r => r.json());
+    }).then((r) => r.json());
     if (res.reply) {
       box.insertAdjacentHTML('beforeend', `<div class="msg assistant">${escapeHtml(res.reply)}</div>`);
       chatCtx.push({ role: 'assistant', content: res.reply });
@@ -1474,4 +1740,3 @@ function initChat() {
   if (!box) return;
   // 清掉静态提示，避免被替换
 }
-
